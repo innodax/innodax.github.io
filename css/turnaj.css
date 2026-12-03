@@ -103,3 +103,19 @@
   scroll-margin-top: calc(var(--nav-height) + 12px);
 }
 
+
+.story-block {
+  background: var(--gray);
+  border-left: 3px solid var(--hot-orange);
+  border-radius: 0 12px 12px 0;
+  padding: 28px 32px;
+  margin-top: 24px;
+  max-width: 820px;
+  font-size: 0.95rem;
+  color: var(--light-gray);
+  line-height: 1.8;
+  font-style: italic;
+}
+.story-block p + p { margin-top: 12px; }
+.story-block .story-closing { color: var(--white); font-style: normal; font-weight: 600; }
+@media (max-width: 768px) { .story-block { padding: 22px 20px; } }
