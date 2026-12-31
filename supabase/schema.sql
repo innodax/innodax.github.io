@@ -16,6 +16,37 @@
 -- některé politiky/funkce odkazují napříč tabulkami (např. teams → tournament_registrations),
 -- takže musí existovat všechny tabulky předem.
 
+-- Bezpečný generátor náhodných bajtů (gen_random_bytes). V Supabase už
+-- je nainstalovaný ve schématu extensions, příkaz pak nic nedělá.
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
+
+-- Kód týmu pro připojení: 10 znaků z 32 (číslice a písmena bez i, l, o, u,
+-- ať se nepletou), tj. 50 náhodných bitů z kryptograficky bezpečného
+-- generátoru — kód nejde uhodnout ani odvodit. 256 je dělitelné 32, takže
+-- všechny znaky mají stejnou pravděpodobnost. Musí existovat před tabulkou
+-- teams (je to její default).
+create function public.new_invite_code()
+returns text
+language plpgsql
+volatile
+set search_path = public, extensions
+as $$
+declare
+  alphabet constant text := '0123456789abcdefghjkmnpqrstvwxyz';
+  bytes bytea := extensions.gen_random_bytes(10);
+  code text := '';
+begin
+  for i in 0..9 loop
+    code := code || substr(alphabet, get_byte(bytes, i) % 32 + 1, 1);
+  end loop;
+  return code;
+end;
+$$;
+
+-- Volají ji jen SECURITY DEFINER funkce (založení týmu, odebrání člena).
+revoke execute on function public.new_invite_code() from public, anon, authenticated;
+
 -- ─────────────────────────────────────────────
 -- TABULKY
 -- ─────────────────────────────────────────────
@@ -42,7 +73,7 @@ create table public.profiles (
 create table public.teams (
   id uuid primary key default gen_random_uuid(),
   name text not null check (char_length(btrim(name)) between 1 and 60),
-  invite_code text not null unique default substr(md5(random()::text), 1, 8),
+  invite_code text not null unique default public.new_invite_code(),
   -- Aktuální kapitán týmu. Na začátku zakladatel, kapitánství se ale dá
   -- předat (transfer_team_captain), takže to nemusí být ten, kdo tým založil.
   created_by uuid not null references public.profiles(id) on delete cascade,
@@ -62,6 +93,10 @@ create table public.tournament_registrations (
   interested_in_sleepover boolean not null default false,
   note text check (char_length(note) <= 2000),
   payment_status text not null default 'unpaid' check (payment_status in ('unpaid', 'paid')),
+  -- Kdo a kdy naposledy změnil stav platby (organizer_set_payment_status) —
+  -- pro dohledání při sporu „já jsem platil“.
+  payment_updated_at timestamptz,
+  payment_updated_by uuid references public.profiles(id) on delete set null,
   created_at timestamptz not null default now(),
   unique (profile_id, event_year)
 );
@@ -142,6 +177,16 @@ language sql
 immutable
 as $$ select 5 $$;
 
+-- Ročník, na který se právě přihlašuje. Musí odpovídat EVENT_YEAR
+-- v js/supabase-config.js — při novém ročníku změnit obojí. Funkce pro
+-- uživatele ročník od prohlížeče jen ověřují proti téhle hodnotě (jinak by
+-- šlo poslat třeba 1999 a obejít kontroly, které se počítají po ročnících).
+create function public.current_event_year()
+returns int
+language sql
+immutable
+as $$ select 2027 $$;
+
 -- Vyhledání týmu podle pozvánkového kódu musí obejít "jen svůj tým" politiku
 -- na teams (jinak by nikdo neznámý tým nikdy nenašel), ale nesmí dovolit
 -- hromadné čtení celé tabulky, takže vrací jen id, ne invite_code ostatních týmů.
@@ -152,7 +197,7 @@ security definer set search_path = public
 stable
 as $$
   select id from public.teams
-  where invite_code = p_code and event_year = p_event_year
+  where invite_code = lower(btrim(p_code)) and event_year = p_event_year
   limit 1;
 $$;
 
@@ -189,6 +234,10 @@ declare
 begin
   if auth.uid() is null then
     raise exception 'Nejste přihlášeni.';
+  end if;
+
+  if p_event_year is distinct from public.current_event_year() then
+    raise exception 'Přihlašování na tento ročník není otevřené.';
   end if;
 
   -- Tým mají jen účastníci celého víkendu (stejně jako ve formulářích).
@@ -342,6 +391,9 @@ begin
   if not found then
     raise exception 'Hráč není členem vašeho týmu.';
   end if;
+
+  -- Odebraný hráč starý kód zná — nový kód zabrání, aby se hned vrátil.
+  update public.teams set invite_code = public.new_invite_code() where id = v_team_id;
 end;
 $$;
 
@@ -454,6 +506,11 @@ as $$
 begin
   if auth.uid() is null then
     raise exception 'Nejste přihlášeni.';
+  end if;
+
+  -- Bez téhle kontroly by kapitán poslal jiný ročník a obešel podmínku níže.
+  if p_event_year is distinct from public.current_event_year() then
+    raise exception 'Neplatný ročník.';
   end if;
 
   if exists (
@@ -637,7 +694,9 @@ begin
   end if;
 
   update public.tournament_registrations
-  set payment_status = p_status
+  set payment_status = p_status,
+      payment_updated_at = now(),
+      payment_updated_by = auth.uid()
   where id = p_registration_id;
 
   if not found then
@@ -743,7 +802,10 @@ grant select, delete on public.tournament_registrations to authenticated;
 
 grant select on public.activities to anon, authenticated;
 
-grant select, insert, delete on public.activity_signups to authenticated;
+-- Přihlašování na aktivity (insert/delete) se otevře až s fází 4 — teď by
+-- šlo přes API přihlásit se bez turnajové přihlášky a na libovolný počet
+-- aktivit. Politiky výše jsou připravené, chybí jen tohle právo.
+grant select on public.activity_signups to authenticated;
 
 -- ─────────────────────────────────────────────
 -- VEŘEJNÝ POHLED NA OBSAZENOST

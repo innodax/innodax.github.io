@@ -92,8 +92,9 @@ async function loadTeamMembers(isCaptain) {
           FormErrors.form(teamMessageEl, translateDbError(rpcError));
           return;
         }
-        await loadTeamMembers(isCaptain);
-        FormErrors.success(teamMessageEl, name + ' už není v týmu.');
+        // Databáze po odebrání vygeneruje nový kód týmu — načíst ho znovu.
+        await loadAndRender();
+        FormErrors.success(teamMessageEl, name + ' už není v týmu. Kód týmu se změnil, nový je výše.');
       }));
 
       li.appendChild(actions);
