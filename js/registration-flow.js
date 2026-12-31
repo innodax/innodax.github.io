@@ -86,6 +86,9 @@ function registrationErrorField(err, teamMode) {
 // programu se sekce schová a volba týmu se vrátí na výchozí. Volba týmu pak
 // ukazuje pole pro název (zalozit) nebo kód (pripojit).
 //
+// Volba týmu se při odchodu z víkendu zapamatuje a při návratu obnoví —
+// přepnutí Víkend → Sobota → Víkend tak nezmění „Zůstat v týmu“ na „Bez týmu“.
+//
 // Vrací funkci update(), kterou je potřeba zavolat po programovém nastavení
 // hodnot (form.category.value = …), protože to nevyvolá událost change.
 function setupTeamSection(form, sectionEl, defaultMode) {
@@ -98,7 +101,10 @@ function setupTeamSection(form, sectionEl, defaultMode) {
     codeWrap.hidden = mode !== 'pripojit';
   }
 
-  function update() {
+  let lastCategory = null;
+  let savedTeam = null; // volba týmu z doby, kdy byl vybraný víkend
+
+  function apply() {
     const showTeam = form.category.value === 'weekend';
     sectionEl.hidden = !showTeam;
     if (!showTeam) {
@@ -107,12 +113,39 @@ function setupTeamSection(form, sectionEl, defaultMode) {
       form.invite_code.value = '';
     }
     updateTeamInputs();
+    lastCategory = form.category.value;
+  }
+
+  // Změna kategorie uživatelem.
+  function onCategoryChange() {
+    const wasWeekend = lastCategory === 'weekend';
+    const isWeekend = form.category.value === 'weekend';
+    if (wasWeekend && !isWeekend) {
+      savedTeam = { mode: form.team_mode.value, name: form.team_name.value, code: form.invite_code.value };
+    }
+    apply();
+    if (isWeekend && savedTeam) {
+      form.team_mode.value = savedTeam.mode;
+      form.team_name.value = savedTeam.name;
+      form.invite_code.value = savedTeam.code;
+      savedTeam = null;
+      updateTeamInputs();
+      // Oranžový rámeček vyplněných polí (setupFilledState) se řídí událostí input.
+      form.team_name.dispatchEvent(new Event('input', { bubbles: true }));
+      form.invite_code.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  }
+
+  // Programové nastavení hodnot (načtení přihlášky): staré zapamatování neplatí.
+  function update() {
+    savedTeam = null;
+    apply();
   }
 
   form.querySelectorAll('input[name="team_mode"]').forEach((radio) => {
     radio.addEventListener('change', updateTeamInputs);
   });
-  form.category.addEventListener('change', update);
+  form.category.addEventListener('change', onCategoryChange);
   update();
   return update;
 }

@@ -17,10 +17,26 @@ ErrorDocument 404 /404.html
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
   # Web nepotřebuje kameru, mikrofon, polohu ani platby.
   Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+  # HSTS: prohlížeč pak web otevírá jen přes HTTPS, i když někdo napíše
+  # http://. ZAPNOUT (smazat #) až po ověření, že přesměrování na HTTPS
+  # funguje — prohlížeče si to pamatují rok a nejde to rychle vrátit.
+  # Bez includeSubDomains: ostatní subdomény wz.cz nejsou naše.
+  # Header always set Strict-Transport-Security "max-age=31536000"
 </IfModule>
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
+
+  # Vše přes HTTPS — přes HTTP by šlo na cizí Wi-Fi podvrhnout přihlašovací
+  # stránku a odchytit heslo. Před Apachem je na Webzdarma proxy (Angie),
+  # která HTTPS vyřizuje sama, takže Apache může vidět i šifrovaný požadavek
+  # jako HTTP. Proto se přesměrovává, jen když HTTP hlásí obojí: Apache
+  # (%{HTTPS}) i proxy (hlavička X-Forwarded-Proto). Kdyby web po nahrání
+  # přesměrovával pořád dokola, proxy hlavičku neposílá — tenhle blok pak
+  # smazat a HTTPS zapnout v administraci hostingu.
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
 
   # Staré adresy s .html přesměrovat natrvalo na čisté (záložky, Google).
   # THE_REQUEST = původní požadavek z prohlížeče, takže se to nezacyklí

@@ -12,6 +12,7 @@ const regMessageEl = document.getElementById('reg-message');
 const teamMessageEl = document.getElementById('team-message');
 const submitBtn = document.getElementById('submit-btn');
 const paymentStatusEl = document.getElementById('payment-status');
+const loadErrorEl = document.getElementById('load-error');
 
 // Oranžový rámeček vyplněných polí napříč všemi formuláři na stránce
 // (přihláška i nastavení účtu).
@@ -23,6 +24,8 @@ const updateTeamSection = setupTeamSection(form, teamModeSection, 'sam');
 
 let currentUser = null;
 let currentTeamId = null;
+let currentTeamName = '';
+let currentTeamSize = 0;
 
 function memberActionButton(text, className, onClick) {
   const btn = document.createElement('button');
@@ -46,6 +49,7 @@ async function loadTeamMembers(isCaptain) {
     return;
   }
 
+  currentTeamSize = data.length;
   document.getElementById('team-size-info').textContent =
     'Členů: ' + data.length + ' / ' + MAX_TEAM_SIZE;
 
@@ -117,12 +121,32 @@ function applyPendingFields(pending) {
   syncFilledFields();
 }
 
+// Načtení se nepovedlo (výpadek sítě, Supabase…). Formulář se NESMÍ ukázat
+// prázdný: vypadal by jako „zatím bez přihlášky“ a jeho uložení by přepsalo
+// skutečnou přihlášku (poznámku, tým — tým o jednom členovi by se smazal).
+function showLoadError(error) {
+  console.error(error);
+  contentEl.hidden = true;
+  subEl.textContent = '';
+  FormErrors.form(loadErrorEl, 'Profil se nepodařilo načíst. Zkontrolujte připojení k internetu a zkuste to znovu.', {
+    label: 'Zkusit znovu',
+    onClick: async (btn) => {
+      FormErrors.busy(btn, true);
+      await loadAndRender();
+      FormErrors.busy(btn, false);
+    },
+  });
+  return false;
+}
+
+// Vrací false, když se data nepodařilo načíst (formulář pak zůstane skrytý).
 async function loadAndRender() {
-  const { data: profile } = await supabaseClient
+  const { data: profile, error: profileError } = await supabaseClient
     .from('profiles')
     .select('first_name, last_name, phone')
     .eq('id', currentUser.id)
     .single();
+  if (profileError) return showLoadError(profileError);
 
   if (profile) {
     headingEl.textContent = 'Ahoj, ' + profile.first_name + '!';
@@ -136,14 +160,16 @@ async function loadAndRender() {
   subEl.textContent = currentUser.email;
   document.getElementById('new-email').value = currentUser.email;
 
-  const { data: registration } = await supabaseClient
+  const { data: registration, error: registrationError } = await supabaseClient
     .from('tournament_registrations')
     .select('category, experience, interested_in_food, interested_in_sleepover, note, payment_status, team_id, teams(name, invite_code, created_by)')
     .eq('profile_id', currentUser.id)
     .eq('event_year', EVENT_YEAR)
     .maybeSingle();
+  if (registrationError) return showLoadError(registrationError);
 
   currentTeamId = registration ? registration.team_id : null;
+  currentTeamName = registration?.teams?.name || '';
   const keepOption = document.getElementById('keep-team-option');
 
   if (registration) {
@@ -199,7 +225,9 @@ async function loadAndRender() {
   updateTeamSection();
   syncFilledFields();
   document.getElementById('cancel-registration-btn').hidden = !registration;
+  FormErrors.clear(form, loadErrorEl);
   contentEl.hidden = false;
+  return true;
 }
 
 (async () => {
@@ -258,6 +286,14 @@ form.addEventListener('submit', async (e) => {
   if (teamMode === 'pripojit' && !inviteCode) FormErrors.field(form.invite_code, 'Zadejte kód týmu.');
   if (!form.category.value) FormErrors.field(form.category, 'Vyberte kategorii účasti.');
   if (FormErrors.focusFirst(form)) return;
+
+  // Odchod z týmu (jiná volba týmu nebo sobota, která tým mít nemůže) jen
+  // po potvrzení — jedním kliknutím na Uložit se to stát nesmí.
+  if (currentTeamId && teamMode !== 'ponechat') {
+    const reason = teamModeSection.hidden ? 'Sobotní účast nemůže být v týmu. ' : '';
+    const deleted = currentTeamSize <= 1 ? ' Jste v něm sami, takže se tým smaže.' : '';
+    if (!confirm(reason + 'Uložením odejdete z týmu „' + currentTeamName + '“.' + deleted + ' Pokračovat?')) return;
+  }
 
   FormErrors.busy(submitBtn, true);
   try {
