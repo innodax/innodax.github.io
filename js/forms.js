@@ -1,5 +1,7 @@
-// Jednotné zobrazování chyb ve všech formulářích (přihlášení, registrace,
-// zapomenuté/nové heslo, profil).
+// Sdílení pomocníci pro formuláře: zobrazování chyb (FormErrors), kontrola
+// e-mailu a zvýraznění vyplněných polí. Používají všechny formuláře
+// (přihlášení, registrace, zapomenuté/nové heslo, profil, organizace).
+// Potřebuje: js/auth.js (isValidEmail).
 //
 //   FormErrors.field(input, obsah)    – chyba přímo pod polem
 //   FormErrors.form(el, obsah, akce)  – chyba celého formuláře (box),
@@ -114,3 +116,41 @@ const FormErrors = (() => {
 
   return { field, clearField, form, success, clear, focusFirst, shake, busy };
 })();
+
+// Kontrola pole s e-mailem; při chybě ukáže hlášku u pole a vrátí false.
+function validateEmailField(input) {
+  const email = input.value.trim();
+  if (!email) {
+    FormErrors.field(input, 'Zadejte e-mail.');
+    return false;
+  }
+  if (!isValidEmail(email)) {
+    FormErrors.field(input, 'Zadejte e-mail ve tvaru jmeno@domena.cz.');
+    return false;
+  }
+  return true;
+}
+
+// Vyplněné pole (i po ztrátě focusu) dostane oranžový rámeček, ať je na
+// první pohled vidět, co už má hodnotu. Vrací funkci, která stav přepočítá
+// po programovém nastavení hodnot (to nevyvolá událost input/change).
+function setupFilledState(root) {
+  const fields = root.querySelectorAll(
+    '.form-group input:not([type="checkbox"]):not([type="radio"]), .form-group select, .form-group textarea'
+  );
+  const sync = (el) => el.classList.toggle('filled', el.value.trim().length > 0);
+  fields.forEach((el) => {
+    sync(el);
+    el.addEventListener('input', () => sync(el));
+    el.addEventListener('change', () => sync(el));
+  });
+  return () => fields.forEach(sync);
+}
+
+// Telefon chceme bez mezer — všechno kromě číslic rovnou při psaní
+// odstraníme, ať uživatel nemusí sám přemýšlet nad formátem.
+function setupDigitsOnly(input) {
+  input.addEventListener('input', () => {
+    input.value = input.value.replace(/\D/g, '');
+  });
+}

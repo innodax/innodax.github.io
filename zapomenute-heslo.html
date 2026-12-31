@@ -3,12 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <!-- Přísná CSP: skripty jen z vlastní domény (knihovny jsou ve /vendor),
+       spojení jen na náš Supabase projekt (adresa musí odpovídat js/supabase-config.js).
+       challenges.cloudflare.com = captcha Turnstile na registraci. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://pdwcchlnuagbgauunnqr.supabase.co wss://pdwcchlnuagbgauunnqr.supabase.co; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'" />
   <title>Zapomenuté heslo – FokusRoll</title>
+  <link rel="icon" type="image/svg+xml" href="/img/logos/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css" />
-  <link rel="stylesheet" href="css/prihlaseni.css" />
+  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/css/prihlaseni.css" />
 </head>
 <body>
 
@@ -32,60 +38,17 @@
       <p class="login-register"><a href="/prihlaseni">← Zpět na přihlášení</a></p>
     </div>
   </div>
-
-  <script src="nav.js"></script>
   <div id="footer-placeholder"></div>
-  <script src="footer.js"></script>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.0/dist/umd/supabase.js"></script>
-  <script src="js/supabase-config.js"></script>
-  <script src="js/supabase-client.js"></script>
-  <script src="js/registration-flow.js"></script>
-  <script src="js/form-errors.js"></script>
-  <script>
-    const form = document.getElementById('forgot-form');
-    const messageEl = document.getElementById('form-message');
-    const subtitleEl = document.getElementById('subtitle');
-    const submitBtn = document.getElementById('submit-btn');
-
-    // E-mail předvyplněný z přihlašovací stránky (?email=…).
-    const prefill = new URLSearchParams(window.location.search).get('email');
-    if (prefill) form.email.value = prefill;
-
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      FormErrors.clear(form, messageEl);
-
-      const email = form.email.value.trim();
-      if (!email) {
-        FormErrors.field(form.email, 'Zadejte e-mail.');
-      } else if (!isValidEmail(email)) {
-        FormErrors.field(form.email, 'Zadejte e-mail ve tvaru jmeno@domena.cz.');
-      }
-      if (FormErrors.focusFirst(form)) return;
-
-      FormErrors.busy(submitBtn, true);
-      let error;
-      try {
-        ({ error } = await supabaseClient.auth.resetPasswordForEmail(email, {
-          redirectTo: window.location.origin + '/nove-heslo',
-        }));
-      } catch (err) {
-        error = err;
-      }
-      FormErrors.busy(submitBtn, false);
-
-      if (error) {
-        FormErrors.form(messageEl, translateAuthError(error));
-        return;
-      }
-
-      // Schválně stejná odpověď, ať e-mail existuje nebo ne — přes tenhle
-      // formulář nejde zjistit, které e-maily jsou zaregistrované.
-      form.hidden = true;
-      subtitleEl.textContent = '';
-      FormErrors.success(messageEl, 'Pokud je e-mail zaregistrovaný, poslali jsme na něj odkaz pro obnovení hesla. Zkontrolujte i složku se spamem.');
-    });
-  </script>
+  <script type="module" src="/vendor/ionicons/ionicons.esm.js"></script>
+  <script nomodule src="/vendor/ionicons/ionicons.js"></script>
+  <script src="/nav.js"></script>
+  <script src="/footer.js"></script>
+  <script src="/vendor/supabase-js/supabase.js"></script>
+  <script src="/js/supabase-config.js"></script>
+  <script src="/js/supabase-client.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/forms.js"></script>
+  <script src="/js/pages/zapomenute-heslo.js"></script>
 </body>
 </html>

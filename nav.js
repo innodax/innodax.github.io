@@ -8,18 +8,31 @@ function closeDrawer() {
 // kdyby se registrace musela dočasně vypnout).
 const AUTH_LINKS_ENABLED = true;
 
-// nav.js nemá Supabase klienta, stav přihlášení proto jen odhaduje podle
-// session, kterou supabase-js ukládá do localStorage (klíč sb-<projekt>-auth-token),
-// a příznaku organizátora z js/registration-flow.js. Slouží jen k výběru
-// odkazů — přístup k datům hlídá databáze.
+// Odhad, jestli je uživatel přihlášený — bez Supabase klienta (nav.js běží
+// na všech stránkách a klienta nemá). supabase-js ukládá session do
+// localStorage pod klíčem sb-<projekt>-auth-token. Slouží JEN k výběru
+// odkazů a tlačítek (menu, tlačítko v hero) — přístup k datům hlídá databáze.
+function isLikelyLoggedIn() {
+  try {
+    return Object.keys(localStorage).some((k) => /^sb-.+-auth-token$/.test(k));
+  } catch {
+    return false; // localStorage nedostupné (soukromý režim) — bereme jako nepřihlášený
+  }
+}
+
+// Příznak organizátora ukládá js/auth.js (refreshOrganizerFlag).
+function isLikelyOrganizer() {
+  try {
+    return localStorage.getItem('fr_is_organizer') === '1';
+  } catch {
+    return false;
+  }
+}
+
 function authNavLinks() {
   if (!AUTH_LINKS_ENABLED) return [];
-  let loggedIn = false;
-  let organizer = false;
-  try {
-    loggedIn = Object.keys(localStorage).some((k) => /^sb-.+-auth-token$/.test(k));
-    organizer = loggedIn && localStorage.getItem('fr_is_organizer') === '1';
-  } catch { /* localStorage nedostupné — ukážeme odkazy pro nepřihlášené */ }
+  const loggedIn = isLikelyLoggedIn();
+  const organizer = loggedIn && isLikelyOrganizer();
 
   if (!loggedIn) {
     // Registrace v menu schválně není — vede se na ni z přihlašovací
@@ -41,7 +54,7 @@ function authNavLinks() {
     .join('\n      ');
   const drawerAuthHtml = authLinks.length
     ? `<div class="drawer-auth">
-    ${authLinks.map((l) => `<a href="${l.href}" class="${l.cta ? 'drawer-cta' : 'drawer-login'}" onclick="closeDrawer()">${l.label}</a>`).join('\n    ')}
+    ${authLinks.map((l) => `<a href="${l.href}" class="${l.cta ? 'drawer-cta' : 'drawer-login'}">${l.label}</a>`).join('\n    ')}
   </div>`
     : '';
 
@@ -50,7 +63,7 @@ function authNavLinks() {
   <div class="nav-inner">
     <a href="/" class="nav-logo">
       <div class="nav-logo-icon">
-        <img src="/img/logos/fokusroll-logo.svg" alt="" onerror="this.style.display='none';this.parentElement.textContent='🎲'" />
+        <img src="/img/logos/fokusroll-logo.svg" alt="" />
       </div>
       <span class="nav-logo-text">Fokus<span>Roll</span></span>
     </a>
@@ -68,10 +81,10 @@ function authNavLinks() {
   </div>
 </nav>
 <div class="nav-drawer" id="drawer">
-  <a href="/" onclick="closeDrawer()">Domů</a>
-  <a href="/turnaj" onclick="closeDrawer()">Turnaj</a>
-  <a href="/info" onclick="closeDrawer()">Praktické info</a>
-  <a href="/kontakty" onclick="closeDrawer()">Kontakty</a>
+  <a href="/">Domů</a>
+  <a href="/turnaj">Turnaj</a>
+  <a href="/info">Praktické info</a>
+  <a href="/kontakty">Kontakty</a>
   ${drawerAuthHtml}
 </div>
 `;
@@ -94,6 +107,11 @@ function authNavLinks() {
     const open = burger.classList.toggle('open');
     drawer.classList.toggle('open', open);
     document.body.style.overflow = open ? 'hidden' : '';
+  });
+  // Kliknutí na odkaz v mobilním menu menu zavře. Delegovaně přes listener,
+  // ne inline onclick="" — ty by zablokovala Content-Security-Policy.
+  drawer.addEventListener('click', (e) => {
+    if (e.target.closest('a')) closeDrawer();
   });
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && drawer.classList.contains('open')) closeDrawer();

@@ -3,12 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- Přísná CSP: skripty jen z vlastní domény (knihovny jsou ve /vendor),
+       spojení jen na náš Supabase projekt (adresa musí odpovídat js/supabase-config.js).
+       challenges.cloudflare.com = captcha Turnstile na registraci. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://pdwcchlnuagbgauunnqr.supabase.co wss://pdwcchlnuagbgauunnqr.supabase.co; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'" />
   <title>Registrace – FokusRoll</title>
+  <link rel="icon" type="image/svg+xml" href="/img/logos/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css" />
-  <link rel="stylesheet" href="css/registrace.css" />
+  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/css/registrace.css" />
 </head>
 <body>
 
@@ -168,225 +173,16 @@
 
   <div id="footer-placeholder"></div>
 
-  <script type="module" src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.esm.js"></script>
-  <script nomodule src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.js"></script>
-  <script src="nav.js"></script>
-  <script src="footer.js"></script>
-
-  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.0/dist/umd/supabase.js"></script>
-  <script src="js/supabase-config.js"></script>
-  <script src="js/supabase-client.js"></script>
-  <script src="js/registration-flow.js"></script>
-  <script src="js/form-errors.js"></script>
-  <script>
-    const form = document.getElementById('reg-form');
-    // Chyby, které se netýkají jednoho pole (server, síť, captcha), se
-    // ukazují u tlačítka Odeslat — tam, kde uživatel zrovna je.
-    const messageEl = document.getElementById('submit-message');
-    const submitBtn = document.getElementById('submit-btn');
-
-    // Přihlášený uživatel už účet má — místo formuláře pro nový účet ho
-    // pošleme do profilu, kde přihlášku vidí a upraví. replace(), ať ho
-    // tlačítko Zpět nevrací znovu sem do smyčky přesměrování.
-    supabaseClient.auth.getSession().then(({ data: { session } }) => {
-      if (session) window.location.replace('/profil');
-    });
-
-    // Telefon chceme bez mezer — mezery a všechno kromě číslic rovnou při
-    // psaní odstraníme, ať uživatel nemusí sám přemýšlet nad formátem.
-    const phoneNumberInput = document.getElementById('phone_number');
-    phoneNumberInput.addEventListener('input', () => {
-      phoneNumberInput.value = phoneNumberInput.value.replace(/\D/g, '');
-    });
-
-    function isValidPhoneNumber(value) {
-      return /^[0-9]{9}$/.test(value);
-    }
-
-    // Vyplněné pole (i po ztrátě focusu) dostane oranžový rámeček, ať je na
-    // první pohled vidět, které pole si uživatel už všiml a vyplnil.
-    function syncFilledState(el) {
-      el.classList.toggle('filled', el.value.trim().length > 0);
-    }
-    const filledFields = form.querySelectorAll(
-      '.form-group input:not([type="checkbox"]):not([type="radio"]), .form-group select, .form-group textarea'
-    );
-    filledFields.forEach((el) => {
-      syncFilledState(el);
-      el.addEventListener('input', () => syncFilledState(el));
-      el.addEventListener('change', () => syncFilledState(el));
-    });
-
-    // Dokud je TURNSTILE_SITE_KEY jen TODO placeholder, captcha se prostě
-    // nezobrazí a signUp proběhne bez ní (viz js/supabase-config.js).
-    const turnstileEnabled = typeof TURNSTILE_SITE_KEY === 'string' && !TURNSTILE_SITE_KEY.startsWith('TODO');
-    let turnstileToken = null;
-    if (turnstileEnabled && window.turnstile) {
-      window.turnstile.render('#turnstile-widget', {
-        sitekey: TURNSTILE_SITE_KEY,
-        callback: (token) => { turnstileToken = token; },
-        'expired-callback': () => { turnstileToken = null; },
-      });
-    }
-
-    document.querySelectorAll('input[name="team_mode"]').forEach((radio) => {
-      radio.addEventListener('change', () => {
-        const mode = form.team_mode.value;
-        document.getElementById('team-name-wrap').hidden = mode !== 'zalozit';
-        document.getElementById('team-code-wrap').hidden = mode !== 'pripojit';
-      });
-    });
-
-    // Tým dává smysl jen pro účastníky celého turnajového víkendu —
-    // sobotní program je bez týmů, takže sekci schováme a resetujeme.
-    const teamSection = document.getElementById('team-section');
-    form.category.addEventListener('change', () => {
-      const showTeam = form.category.value === 'weekend';
-      teamSection.hidden = !showTeam;
-      if (!showTeam) {
-        form.team_mode.value = 'pozdeji';
-        document.getElementById('team-name-wrap').hidden = true;
-        document.getElementById('team-code-wrap').hidden = true;
-        document.getElementById('team_name').value = '';
-        document.getElementById('invite_code').value = '';
-      }
-    });
-
-    function setLoading(loading) {
-      FormErrors.busy(submitBtn, loading);
-    }
-
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      FormErrors.clear(form, messageEl);
-
-      // Všechny chyby najednou, každá u svého pole; stránka se pak posune
-      // na první z nich.
-      if (!form.firstname.value.trim()) FormErrors.field(form.firstname, 'Zadejte jméno.');
-      if (!form.lastname.value.trim()) FormErrors.field(form.lastname, 'Zadejte příjmení.');
-
-      const email = form.email.value.trim();
-      if (!email) {
-        FormErrors.field(form.email, 'Zadejte e-mail.');
-      } else if (!isValidEmail(email)) {
-        FormErrors.field(form.email, 'Zadejte e-mail ve tvaru jmeno@domena.cz.');
-      }
-
-      const phonePrefix = form.phone_prefix.value;
-      const phoneNumber = form.phone_number.value.trim();
-      if (!isValidPhoneNumber(phoneNumber)) {
-        FormErrors.field(form.phone_number, 'Zadejte telefonní číslo bez mezer – přesně 9 číslic.');
-      }
-      const phone = phonePrefix + phoneNumber;
-
-      const password = form.password.value;
-      const passwordAgain = form.password_again.value;
-      const passwordError = passwordProblem(password);
-      if (passwordError) {
-        FormErrors.field(form.password, passwordError);
-      } else if (password !== passwordAgain) {
-        FormErrors.field(form.password_again, 'Hesla se neshodují.');
-      }
-
-      if (!form.category.value) FormErrors.field(form.category, 'Vyberte kategorii účasti.');
-
-      // Bez zapnuté sekce Tým (mimo turnajový víkend) se registruje vždy bez týmu.
-      const teamMode = teamSection.hidden ? 'pozdeji' : form.team_mode.value;
-      const teamName = form.team_name.value.trim();
-      const inviteCode = form.invite_code.value.trim();
-      if (teamMode === 'zalozit' && !teamName) FormErrors.field(form.team_name, 'Zadejte název týmu.');
-      if (teamMode === 'pripojit' && !inviteCode) FormErrors.field(form.invite_code, 'Zadejte kód týmu.');
-
-      if (!form.gdpr_consent.checked) {
-        FormErrors.field(form.gdpr_consent, 'Bez souhlasu se zpracováním osobních údajů se registrovat nelze.');
-      }
-
-      if (FormErrors.focusFirst(form)) return;
-
-      if (turnstileEnabled && !turnstileToken) {
-        FormErrors.form(messageEl, 'Potvrďte prosím, že nejste robot.');
-        return;
-      }
-
-      const pending = {
-        category: form.category.value,
-        experience: form.experience.value,
-        interestedInFood: form.interested_in_food.checked,
-        interestedInSleepover: form.interested_in_sleepover.checked,
-        note: form.note.value.trim(),
-        // „Doplním později“ je pro databázi totéž co bez týmu.
-        teamMode: teamMode === 'pozdeji' ? 'sam' : teamMode,
-        teamName,
-        inviteCode,
-      };
-
-      setLoading(true);
-      let data, error;
-      try {
-        ({ data, error } = await supabaseClient.auth.signUp({
-        email,
-        password,
-        options: {
-          data: {
-            first_name: form.firstname.value.trim(),
-            last_name: form.lastname.value.trim(),
-            phone,
-            consent: form.gdpr_consent.checked ? 'true' : 'false',
-            [PENDING_REGISTRATION_META_KEY]: pending,
-          },
-          emailRedirectTo: window.location.origin + '/prihlaseni',
-          captchaToken: turnstileToken || undefined,
-        },
-        }));
-      } catch (err) {
-        error = err;
-      }
-
-      if (error) {
-        // Turnstile token je jednorázový, po neúspěšném pokusu je potřeba nový.
-        if (turnstileEnabled) { window.turnstile.reset(); turnstileToken = null; }
-        setLoading(false);
-        const code = authErrorCode(error);
-        if (['user_already_exists', 'email_exists', 'email_address_invalid'].includes(code)) {
-          FormErrors.field(form.email, translateAuthError(error));
-          FormErrors.focusFirst(form);
-        } else if (code === 'weak_password') {
-          FormErrors.field(form.password, translateAuthError(error));
-          FormErrors.focusFirst(form);
-        } else {
-          FormErrors.form(messageEl, translateAuthError(error));
-        }
-        return;
-      }
-
-      if (data.session) {
-        try {
-          await completeTournamentRegistration(data.user, pending);
-          await clearPendingRegistration();
-          window.location.href = '/profil';
-          return;
-        } catch (err) {
-          // Účet vznikl, jen se nepovedlo uložit přihlášku (např. plný tým) —
-          // v profilu ji uživatel opraví, rozpracované údaje tam zůstanou.
-          window.location.href = '/profil';
-          return;
-        }
-      }
-
-      showRegistrationDone(email);
-    });
-
-    // Po úspěšné registraci (čeká se na potvrzení e-mailu) formulář nahradí
-    // potvrzení s dalším krokem — místo zelené hlášky nad vyprázdněným
-    // formulářem, kterou by uživatel snadno přehlédl.
-    function showRegistrationDone(email) {
-      const done = document.getElementById('reg-done');
-      document.getElementById('reg-done-email').textContent = email;
-      form.hidden = true;
-      done.hidden = false;
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  </script>
+  <script type="module" src="/vendor/ionicons/ionicons.esm.js"></script>
+  <script nomodule src="/vendor/ionicons/ionicons.js"></script>
+  <script src="/nav.js"></script>
+  <script src="/footer.js"></script>
+  <script src="/vendor/supabase-js/supabase.js"></script>
+  <script src="/js/supabase-config.js"></script>
+  <script src="/js/supabase-client.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/registration-flow.js"></script>
+  <script src="/js/forms.js"></script>
+  <script src="/js/pages/registrace.js"></script>
 </body>
 </html>

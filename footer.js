@@ -4,7 +4,7 @@
   <div class="footer-inner">
     <div class="footer-top">
       <a href="/" class="footer-brand">
-        <div class="footer-brand-icon"><img src="/img/logos/fokusroll-logo.svg" alt="" onerror="this.style.display='none';this.parentElement.innerHTML='🎲'" /></div>
+        <div class="footer-brand-icon"><img src="/img/logos/fokusroll-logo.svg" alt="" /></div>
         <span class="footer-brand-text">Fokus<span>Roll</span></span>
       </a>
       <ul class="footer-links">

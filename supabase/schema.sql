@@ -22,8 +22,10 @@
 
 create table public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
-  first_name text not null,
-  last_name text not null,
+  -- Jméno i příjmení: neprázdné a rozumně dlouhé (bez limitu by šlo uložit
+  -- třeba megabajt textu přes registraci nebo úpravu profilu).
+  first_name text not null check (char_length(btrim(first_name)) between 1 and 100),
+  last_name text not null check (char_length(btrim(last_name)) between 1 and 100),
   -- Jen ČR/SK předvolba (+420/+421) + přesně 9 číslic, viz registrace.html.
   -- E-mail samotný (auth.users.email) validuje už Supabase Auth při signUp,
   -- proto tu obdobný check není potřeba.
@@ -154,9 +156,14 @@ as $$
   limit 1;
 $$;
 
-revoke execute on function public.lookup_team_id_by_code(text, int) from public, anon;
-grant execute on function public.lookup_team_id_by_code(text, int) to authenticated;
+-- Volá ji jen complete_tournament_registration() (SECURITY DEFINER, běží
+-- s právy vlastníka), přímo přes API ji nikdo volat nepotřebuje.
+revoke execute on function public.lookup_team_id_by_code(text, int) from public, anon, authenticated;
 
+-- Chyby, které patří k jednomu poli formuláře, posílají v `hint` jeho název
+-- (team_name, invite_code) — frontend podle něj ukáže hlášku u pole
+-- (js/auth.js: dbErrorField).
+--
 -- Vyřizuje celou turnajovou přihlášku (volitelné založení/připojení k týmu
 -- + zápis do tournament_registrations) jako jednu atomickou operaci. Dřív
 -- to byly dva oddělené příkazy volané z JS — když druhý selhal, zůstal po
@@ -191,7 +198,7 @@ begin
 
   if p_team_mode = 'zalozit' then
     if coalesce(btrim(p_team_name), '') = '' then
-      raise exception 'Zadejte název týmu.';
+      raise exception 'Zadejte název týmu.' using hint = 'team_name';
     end if;
     insert into public.teams (name, created_by, event_year)
     values (btrim(p_team_name), auth.uid(), p_event_year)
@@ -199,7 +206,7 @@ begin
   elsif p_team_mode = 'pripojit' then
     v_team_id := public.lookup_team_id_by_code(p_invite_code, p_event_year);
     if v_team_id is null then
-      raise exception 'Neplatný kód skupiny.';
+      raise exception 'Neplatný kód skupiny.' using hint = 'invite_code';
     end if;
     -- Limit velikosti týmu. Zámek řádku týmu (FOR UPDATE) řeší souběh:
     -- dva lidé připojující se naráz na poslední místo se seřadí za sebe
@@ -210,7 +217,8 @@ begin
       select count(*) from public.tournament_registrations
       where team_id = v_team_id and profile_id <> auth.uid()
     ) >= public.max_team_size() then
-      raise exception 'Tým je už plný (maximálně % hráčů).', public.max_team_size();
+      raise exception 'Tým je už plný (maximálně % hráčů).', public.max_team_size()
+        using hint = 'invite_code';
     end if;
   elsif p_team_mode = 'ponechat' then
     -- Tým se dohledá sama funkce ze stávající přihlášky, ne z parametru

@@ -23,8 +23,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
-  <script type="module" src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.esm.js"></script>
-  <script nomodule src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.js"></script>
+  <script type="module" src="/vendor/ionicons/ionicons.esm.js"></script>
+  <script nomodule src="/vendor/ionicons/ionicons.js"></script>
   <link rel="stylesheet" href="css/index.css" />
   <script type="application/ld+json">
   {
@@ -227,15 +227,12 @@
   <script src="nav.js"></script>
   <script>
     // Přihlášený uživatel se znovu registrovat nepotřebuje — tlačítko v hero
-    // ho místo toho pošle do profilu k jeho přihlášce. Stejný odhad
-    // přihlášení jako v nav.js (session supabase-js v localStorage).
-    try {
-      if (Object.keys(localStorage).some((k) => /^sb-.+-auth-token$/.test(k))) {
-        const cta = document.getElementById('hero-cta');
-        cta.href = '/profil';
-        cta.firstChild.textContent = 'Moje přihláška ';
-      }
-    } catch { /* localStorage nedostupné — necháme odkaz na registraci */ }
+    // ho místo toho pošle do profilu k jeho přihlášce (isLikelyLoggedIn z nav.js).
+    if (isLikelyLoggedIn()) {
+      const cta = document.getElementById('hero-cta');
+      cta.href = '/profil';
+      cta.firstChild.textContent = 'Moje přihláška ';
+    }
   </script>
   <script src="footer.js"></script>
   <script>

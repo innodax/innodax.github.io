@@ -3,12 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <!-- Přísná CSP: skripty jen z vlastní domény (knihovny jsou ve /vendor),
+       spojení jen na náš Supabase projekt (adresa musí odpovídat js/supabase-config.js).
+       challenges.cloudflare.com = captcha Turnstile na registraci. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://pdwcchlnuagbgauunnqr.supabase.co wss://pdwcchlnuagbgauunnqr.supabase.co; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'" />
   <title>Nové heslo – FokusRoll</title>
+  <link rel="icon" type="image/svg+xml" href="/img/logos/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css" />
-  <link rel="stylesheet" href="css/prihlaseni.css" />
+  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/css/prihlaseni.css" />
 </head>
 <body>
 
@@ -35,74 +41,20 @@
       </form>
 
       <p class="login-register" id="invalid-link-hint" hidden>Odkaz je neplatný nebo vypršel. <a href="/zapomenute-heslo">Vyžádejte si nový</a>.</p>
+      <p class="login-register" id="logged-in-hint" hidden>Odkaz je neplatný nebo vypršel. Heslo si můžete změnit ve svém <a href="/profil">profilu</a>.</p>
     </div>
   </div>
-
-  <script src="nav.js"></script>
   <div id="footer-placeholder"></div>
-  <script src="footer.js"></script>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.0/dist/umd/supabase.js"></script>
-  <script src="js/supabase-config.js"></script>
-  <script src="js/supabase-client.js"></script>
-  <script src="js/registration-flow.js"></script>
-  <script src="js/form-errors.js"></script>
-  <script>
-    const subtitleEl = document.getElementById('subtitle');
-    const messageEl = document.getElementById('form-message');
-    const resetForm = document.getElementById('reset-form');
-    const invalidLinkHint = document.getElementById('invalid-link-hint');
-    const submitBtn = document.getElementById('submit-btn');
-
-    (async () => {
-      // Odkaz z e-mailu nese obnovovací token v URL — supabase-js ho při
-      // načtení stránky automaticky zpracuje (detectSessionInUrl) a založí
-      // dočasnou session, se kterou jde zavolat updateUser({ password }).
-      const { data: { session } } = await supabaseClient.auth.getSession();
-      if (session) {
-        subtitleEl.textContent = 'Zadejte nové heslo ke svému účtu.';
-        resetForm.hidden = false;
-      } else {
-        subtitleEl.textContent = '';
-        invalidLinkHint.hidden = false;
-      }
-    })();
-
-    resetForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      FormErrors.clear(resetForm, messageEl);
-
-      const password = resetForm.password.value;
-      const passwordError = passwordProblem(password);
-      if (passwordError) {
-        FormErrors.field(resetForm.password, passwordError);
-      } else if (password !== resetForm.password_again.value) {
-        FormErrors.field(resetForm.password_again, 'Hesla se neshodují.');
-      }
-      if (FormErrors.focusFirst(resetForm)) return;
-
-      FormErrors.busy(submitBtn, true);
-      let error;
-      try {
-        ({ error } = await supabaseClient.auth.updateUser({ password }));
-      } catch (err) {
-        error = err;
-      }
-
-      if (error) {
-        FormErrors.busy(submitBtn, false);
-        const code = authErrorCode(error);
-        if (code === 'weak_password' || code === 'same_password') {
-          FormErrors.field(resetForm.password, translateAuthError(error));
-          FormErrors.focusFirst(resetForm);
-        } else {
-          FormErrors.form(messageEl, translateAuthError(error));
-        }
-        return;
-      }
-
-      window.location.href = '/profil';
-    });
-  </script>
+  <script type="module" src="/vendor/ionicons/ionicons.esm.js"></script>
+  <script nomodule src="/vendor/ionicons/ionicons.js"></script>
+  <script src="/nav.js"></script>
+  <script src="/footer.js"></script>
+  <script src="/vendor/supabase-js/supabase.js"></script>
+  <script src="/js/supabase-config.js"></script>
+  <script src="/js/supabase-client.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/forms.js"></script>
+  <script src="/js/pages/nove-heslo.js"></script>
 </body>
 </html>

@@ -715,9 +715,6 @@ button.is-busy::after {
 }
 @keyframes btn-spin { to { transform: rotate(360deg); } }
 
-.form-message ul { margin: 0; padding-left: 18px; }
-.form-message li { margin-top: 2px; }
-.form-message li:first-child { margin-top: 0; }
 
 .form-message {
   border-radius: 10px;
