@@ -1,0 +1,757 @@
+-- FokusRoll — databázové schéma pro Supabase (Postgres)
+-- Spustit v Supabase Dashboard → SQL Editor → New query → vložit celé → Run
+--
+-- Obsahuje:
+--   1) profily uživatelů (napojené na Supabase Auth)
+--   2) týmy (skupiny) pro turnajovou registraci, max. 5 hráčů, včetně
+--      správy týmu (přejmenování, odebrání člena, předání kapitánství;
+--      kapitán nesmí odejít z týmu, dokud kapitánství nepředá)
+--   3) turnajové registrace, smazání vlastního účtu (GDPR)
+--   4) organizátoři a jejich přehled/správa přihlášek (viz sekce ORGANIZÁTOŘI)
+--   5) aktivity doprovodného programu + přihlášky s hlídáním kapacity
+--      (tabulky pro fázi 4, vytvořené rovnou kvůli budoucí rozšiřitelnosti;
+--      frontend na ně zatím nesahá)
+--
+-- Nejdřív se vytvoří všechny tabulky, teprve pak funkce a RLS politiky —
+-- některé politiky/funkce odkazují napříč tabulkami (např. teams → tournament_registrations),
+-- takže musí existovat všechny tabulky předem.
+
+-- ─────────────────────────────────────────────
+-- TABULKY
+-- ─────────────────────────────────────────────
+
+create table public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  first_name text not null,
+  last_name text not null,
+  -- Jen ČR/SK předvolba (+420/+421) + přesně 9 číslic, viz registrace.html.
+  -- E-mail samotný (auth.users.email) validuje už Supabase Auth při signUp,
+  -- proto tu obdobný check není potřeba.
+  phone text not null check (phone ~ '^\+(420|421)[0-9]{9}$'),
+  -- Datum souhlasu se zpracováním osobních údajů. Nemá default — musí ho
+  -- explicitně nastavit handle_new_user() na základě metadat z signUp(),
+  -- jinak založení účtu selže (viz níže). Odškrtnutý checkbox na frontendu
+  -- sám o sobě nic negarantuje, kdyby někdo zavolal signUp() API mimo
+  -- registrace.html přímo.
+  consent_at timestamptz not null,
+  created_at timestamptz not null default now()
+);
+
+create table public.teams (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(btrim(name)) between 1 and 60),
+  invite_code text not null unique default substr(md5(random()::text), 1, 8),
+  -- Aktuální kapitán týmu. Na začátku zakladatel, kapitánství se ale dá
+  -- předat (transfer_team_captain), takže to nemusí být ten, kdo tým založil.
+  created_by uuid not null references public.profiles(id) on delete cascade,
+  event_year int not null,
+  created_at timestamptz not null default now()
+);
+
+create table public.tournament_registrations (
+  id uuid primary key default gen_random_uuid(),
+  profile_id uuid not null references public.profiles(id) on delete cascade,
+  event_year int not null,
+  team_id uuid references public.teams(id) on delete set null,
+  category text not null check (category in ('weekend', 'saturday')),
+  experience text check (experience in ('beginner', 'intermediate', 'expert')),
+  -- Předběžný, nezávazný zájem — neslouží jako závazná objednávka jídla/lůžka.
+  interested_in_food boolean not null default false,
+  interested_in_sleepover boolean not null default false,
+  note text check (char_length(note) <= 2000),
+  payment_status text not null default 'unpaid' check (payment_status in ('unpaid', 'paid')),
+  created_at timestamptz not null default now(),
+  unique (profile_id, event_year)
+);
+
+-- Účty s přístupem k přehledu přihlášek (organizace.html). Záměrně bez
+-- RLS politik: přes API do tabulky nikdo nečte ani nezapisuje, spravuje
+-- se jen v Supabase Dashboardu (SQL Editor / Table Editor), viz níže.
+create table public.organizers (
+  profile_id uuid primary key references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+
+create table public.activities (
+  id uuid primary key default gen_random_uuid(),
+  event_year int not null,
+  type text not null check (type in ('larp', 'rpg')),
+  title text not null,
+  block_id int not null,
+  capacity int not null,
+  created_at timestamptz not null default now()
+);
+
+create table public.activity_signups (
+  id uuid primary key default gen_random_uuid(),
+  profile_id uuid not null references public.profiles(id) on delete cascade,
+  activity_id uuid not null references public.activities(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (profile_id, activity_id)
+);
+
+alter table public.profiles enable row level security;
+alter table public.teams enable row level security;
+alter table public.tournament_registrations enable row level security;
+alter table public.organizers enable row level security;
+alter table public.activities enable row level security;
+alter table public.activity_signups enable row level security;
+
+-- ─────────────────────────────────────────────
+-- FUNKCE
+-- ─────────────────────────────────────────────
+
+-- Automatické založení profilu při registraci (signup) uživatele.
+-- Očekává metadata: first_name, last_name, phone, consent ('true'/'false').
+-- Bez consent='true' se profil nezaloží a signUp() vrátí chybu — souhlas
+-- se tak vynucuje i při volání signUp() API mimo registrace.html, ne jen
+-- přes required atribut na checkboxu ve formuláři.
+create function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer set search_path = public
+as $$
+begin
+  if new.raw_user_meta_data->>'consent' is distinct from 'true' then
+    raise exception 'Je nutné souhlasit se zpracováním osobních údajů.';
+  end if;
+
+  insert into public.profiles (id, first_name, last_name, phone, consent_at)
+  values (
+    new.id,
+    coalesce(new.raw_user_meta_data->>'first_name', ''),
+    coalesce(new.raw_user_meta_data->>'last_name', ''),
+    new.raw_user_meta_data->>'phone',
+    now()
+  );
+  return new;
+end;
+$$;
+
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute procedure public.handle_new_user();
+
+-- Maximální počet hráčů v týmu (včetně kapitána). Na jednom místě, ať se
+-- limit mění jen tady.
+create function public.max_team_size()
+returns int
+language sql
+immutable
+as $$ select 5 $$;
+
+-- Vyhledání týmu podle pozvánkového kódu musí obejít "jen svůj tým" politiku
+-- na teams (jinak by nikdo neznámý tým nikdy nenašel), ale nesmí dovolit
+-- hromadné čtení celé tabulky, takže vrací jen id, ne invite_code ostatních týmů.
+create function public.lookup_team_id_by_code(p_code text, p_event_year int)
+returns uuid
+language sql
+security definer set search_path = public
+stable
+as $$
+  select id from public.teams
+  where invite_code = p_code and event_year = p_event_year
+  limit 1;
+$$;
+
+revoke execute on function public.lookup_team_id_by_code(text, int) from public, anon;
+grant execute on function public.lookup_team_id_by_code(text, int) to authenticated;
+
+-- Vyřizuje celou turnajovou přihlášku (volitelné založení/připojení k týmu
+-- + zápis do tournament_registrations) jako jednu atomickou operaci. Dřív
+-- to byly dva oddělené příkazy volané z JS — když druhý selhal, zůstal po
+-- prvním osiřelý tým. Funkce běží v jedné transakci: pokud cokoliv uvnitř
+-- vyhodí výjimku, PostgreSQL vrátí zpět i už provedený insert do teams.
+create function public.complete_tournament_registration(
+  p_team_mode text,
+  p_team_name text,
+  p_invite_code text,
+  p_category text,
+  p_experience text,
+  p_interested_in_food boolean,
+  p_interested_in_sleepover boolean,
+  p_note text,
+  p_event_year int
+)
+returns void
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  v_team_id uuid;
+begin
+  if auth.uid() is null then
+    raise exception 'Nejste přihlášeni.';
+  end if;
+
+  -- Tým mají jen účastníci celého víkendu (stejně jako ve formulářích).
+  if p_category is distinct from 'weekend' and p_team_mode in ('zalozit', 'pripojit') then
+    raise exception 'Tým lze mít jen při účasti na celém turnajovém víkendu.';
+  end if;
+
+  if p_team_mode = 'zalozit' then
+    if coalesce(btrim(p_team_name), '') = '' then
+      raise exception 'Zadejte název týmu.';
+    end if;
+    insert into public.teams (name, created_by, event_year)
+    values (btrim(p_team_name), auth.uid(), p_event_year)
+    returning id into v_team_id;
+  elsif p_team_mode = 'pripojit' then
+    v_team_id := public.lookup_team_id_by_code(p_invite_code, p_event_year);
+    if v_team_id is null then
+      raise exception 'Neplatný kód skupiny.';
+    end if;
+    -- Limit velikosti týmu. Zámek řádku týmu (FOR UPDATE) řeší souběh:
+    -- dva lidé připojující se naráz na poslední místo se seřadí za sebe
+    -- a druhý už uvidí plný tým. Sám sebe nepočítáme (opakované uložení
+    -- přihlášky člena, který v týmu už je).
+    perform 1 from public.teams where id = v_team_id for update;
+    if (
+      select count(*) from public.tournament_registrations
+      where team_id = v_team_id and profile_id <> auth.uid()
+    ) >= public.max_team_size() then
+      raise exception 'Tým je už plný (maximálně % hráčů).', public.max_team_size();
+    end if;
+  elsif p_team_mode = 'ponechat' then
+    -- Tým se dohledá sama funkce ze stávající přihlášky, ne z parametru
+    -- poslaného klientem — jinak by kdokoliv, kdo zná/uhodne cizí team_id,
+    -- mohl přes 'ponechat' obejít kontrolu invite_code v 'pripojit' větvi.
+    if p_category = 'weekend' then
+      select team_id into v_team_id
+      from public.tournament_registrations
+      where profile_id = auth.uid() and event_year = p_event_year;
+    end if;
+  elsif p_team_mode = 'sam' then
+    v_team_id := null;
+  else
+    raise exception 'Neplatná volba týmu.';
+  end if;
+
+  insert into public.tournament_registrations
+    (profile_id, event_year, team_id, category, experience, interested_in_food, interested_in_sleepover, note)
+  values
+    (auth.uid(), p_event_year, v_team_id, p_category, nullif(p_experience, ''), p_interested_in_food, p_interested_in_sleepover, nullif(p_note, ''))
+  on conflict (profile_id, event_year) do update set
+    team_id = excluded.team_id,
+    category = excluded.category,
+    experience = excluded.experience,
+    interested_in_food = excluded.interested_in_food,
+    interested_in_sleepover = excluded.interested_in_sleepover,
+    note = excluded.note;
+end;
+$$;
+
+revoke execute on function public.complete_tournament_registration(text, text, text, text, text, boolean, boolean, text, int) from public, anon;
+grant execute on function public.complete_tournament_registration(text, text, text, text, text, boolean, boolean, text, int) to authenticated;
+
+-- ID týmů (napříč ročníky), ve kterých je přihlášený uživatel zapsaný.
+-- Používá se jen v RLS politice na teams, aby člen viděl svůj tým (i ten
+-- z minulých ročníků) — politika se tak nemusí odkazovat sama na sebe
+-- (SECURITY DEFINER obchází RLS uvnitř funkce a řeší to bezpečně).
+create function public.my_team_ids()
+returns setof uuid
+language sql
+security definer set search_path = public
+stable
+as $$
+  select team_id from public.tournament_registrations
+  where profile_id = auth.uid() and team_id is not null;
+$$;
+
+revoke execute on function public.my_team_ids() from public, anon;
+grant execute on function public.my_team_ids() to authenticated;
+
+-- Tým přihlášeného uživatele v daném ročníku (nebo null).
+create function public.my_team_id(p_event_year int)
+returns uuid
+language sql
+security definer set search_path = public
+stable
+as $$
+  select team_id from public.tournament_registrations
+  where profile_id = auth.uid() and event_year = p_event_year;
+$$;
+
+revoke execute on function public.my_team_id(int) from public, anon;
+grant execute on function public.my_team_id(int) to authenticated;
+
+-- Soupiska vlastního týmu pro profil.html. Spoluhráči o sobě vidí JEN
+-- jméno, kategorii a kdo je kapitán — ne telefon, poznámku, stav platby
+-- apod. Proto to nejde přes RLS politiky na profiles/tournament_registrations:
+-- ty omezují jen řádky, ne sloupce, a spoluhráč by si přímým dotazem
+-- přes API přečetl celý řádek.
+create function public.my_team_members(p_event_year int)
+returns table (
+  profile_id uuid,
+  first_name text,
+  last_name text,
+  category text,
+  is_captain boolean
+)
+language sql
+security definer set search_path = public
+stable
+as $$
+  select p.id, p.first_name, p.last_name, r.category, (t.created_by = p.id)
+  from public.tournament_registrations r
+  join public.profiles p on p.id = r.profile_id
+  join public.teams t on t.id = r.team_id
+  where r.team_id = public.my_team_id(p_event_year)
+  order by (t.created_by = p.id) desc, p.last_name, p.first_name;
+$$;
+
+revoke execute on function public.my_team_members(int) from public, anon;
+grant execute on function public.my_team_members(int) to authenticated;
+
+-- Odebrání člena z týmu smí provést jen kapitán, a nemůže takhle odebrat
+-- sám sebe. Řešeno jako RPC, ne přes obecnou UPDATE politiku na
+-- tournament_registrations — jinak by kapitán mohl přepisovat i cizí
+-- kategorii/poznámku, ne jen členství v týmu.
+create function public.remove_team_member(p_profile_id uuid, p_event_year int)
+returns void
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  v_team_id uuid;
+begin
+  if p_profile_id = auth.uid() then
+    raise exception 'Kapitán se nemůže odebrat sám sebe.';
+  end if;
+
+  v_team_id := public.my_team_id(p_event_year);
+
+  if v_team_id is null or not exists (
+    select 1 from public.teams where id = v_team_id and created_by = auth.uid()
+  ) then
+    raise exception 'Jen kapitán týmu může odebírat členy.';
+  end if;
+
+  update public.tournament_registrations
+  set team_id = null
+  where profile_id = p_profile_id and event_year = p_event_year and team_id = v_team_id;
+
+  if not found then
+    raise exception 'Hráč není členem vašeho týmu.';
+  end if;
+end;
+$$;
+
+revoke execute on function public.remove_team_member(uuid, int) from public, anon;
+grant execute on function public.remove_team_member(uuid, int) to authenticated;
+
+-- Předání kapitánství jinému členovi téhož týmu. Kapitán nemůže tým
+-- opustit, dokud v něm někdo zůstává (viz guard_captain_leaving), takže
+-- tohle je cesta, jak odejít.
+create function public.transfer_team_captain(p_new_captain uuid, p_event_year int)
+returns void
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  v_team_id uuid;
+begin
+  v_team_id := public.my_team_id(p_event_year);
+
+  if v_team_id is null or not exists (
+    select 1 from public.teams where id = v_team_id and created_by = auth.uid()
+  ) then
+    raise exception 'Kapitánství může předat jen kapitán týmu.';
+  end if;
+
+  if p_new_captain = auth.uid() then
+    raise exception 'Kapitánem už jste.';
+  end if;
+
+  if not exists (
+    select 1 from public.tournament_registrations
+    where profile_id = p_new_captain and event_year = p_event_year and team_id = v_team_id
+  ) then
+    raise exception 'Nový kapitán musí být členem vašeho týmu.';
+  end if;
+
+  update public.teams set created_by = p_new_captain where id = v_team_id;
+end;
+$$;
+
+revoke execute on function public.transfer_team_captain(uuid, int) from public, anon;
+grant execute on function public.transfer_team_captain(uuid, int) to authenticated;
+
+-- Kapitán nesmí opustit tým, ve kterém ještě jsou další členové — ať už
+-- přepnutím na „bez týmu“, připojením k jinému týmu, změnou kategorie na
+-- sobotu, zrušením přihlášky nebo smazáním účtu. Hlídá se triggerem přímo
+-- na tabulce, takže to platí pro všechny cesty (RPC, přímý DELETE přes API,
+-- kaskádu z profiles), ne jen pro tlačítka ve frontendu.
+create function public.guard_captain_leaving()
+returns trigger
+language plpgsql
+security definer set search_path = public
+as $$
+begin
+  if old.team_id is null then
+    return coalesce(new, old);
+  end if;
+  if tg_op = 'UPDATE' and new.team_id is not distinct from old.team_id then
+    return new;
+  end if;
+
+  if exists (select 1 from public.teams where id = old.team_id and created_by = old.profile_id)
+     and exists (
+       select 1 from public.tournament_registrations
+       where team_id = old.team_id and profile_id <> old.profile_id
+     ) then
+    raise exception 'Jste kapitán týmu. Než tým opustíte, předejte kapitánství jinému členovi.';
+  end if;
+
+  return coalesce(new, old);
+end;
+$$;
+
+create trigger before_registration_team_leave
+  before update of team_id or delete on public.tournament_registrations
+  for each row execute procedure public.guard_captain_leaving();
+
+-- Tým, ve kterém už nikdo nezůstal (odešel poslední člen = kapitán), se
+-- smaže, ať nezůstávají prázdné týmy s platným kódem pozvánky.
+create function public.delete_empty_team()
+returns trigger
+language plpgsql
+security definer set search_path = public
+as $$
+begin
+  if old.team_id is not null
+     and (tg_op = 'DELETE' or new.team_id is distinct from old.team_id)
+     and not exists (select 1 from public.tournament_registrations where team_id = old.team_id) then
+    delete from public.teams where id = old.team_id;
+  end if;
+  return null;
+end;
+$$;
+
+create trigger after_registration_team_leave
+  after update of team_id or delete on public.tournament_registrations
+  for each row execute procedure public.delete_empty_team();
+
+-- Smazání vlastního účtu (právo na výmaz podle GDPR). Smaže auth.users,
+-- odkud se kaskádou smaže profil, přihlášky i přihlášky na aktivity.
+-- Kapitán týmu s dalšími členy v aktuálním ročníku musí nejdřív předat
+-- kapitánství. Týmy z minulých ročníků, které uživatel vede, se smažou
+-- předem explicitně (jejich členům se jen vynuluje team_id) — jinak by
+-- záleželo na pořadí kaskád a guard_captain_leaving by smazání zablokoval.
+create function public.delete_my_account(p_event_year int)
+returns void
+language plpgsql
+security definer set search_path = public
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Nejste přihlášeni.';
+  end if;
+
+  if exists (
+    select 1 from public.teams t
+    where t.created_by = auth.uid() and t.event_year = p_event_year
+      and exists (
+        select 1 from public.tournament_registrations r
+        where r.team_id = t.id and r.profile_id <> auth.uid()
+      )
+  ) then
+    raise exception 'Jste kapitán týmu. Než účet smažete, předejte kapitánství jinému členovi.';
+  end if;
+
+  delete from public.teams where created_by = auth.uid();
+  delete from auth.users where id = auth.uid();
+end;
+$$;
+
+revoke execute on function public.delete_my_account(int) from public, anon;
+grant execute on function public.delete_my_account(int) to authenticated;
+
+-- Hlídání kapacity doprovodného programu: při pokusu o přihlášku zamkne
+-- řádek aktivity (FOR UPDATE), spočítá aktuální obsazenost a odmítne, pokud
+-- je plno. Zámek řeší souběh dvou lidí klikajících ve stejný okamžik.
+create function public.check_activity_capacity()
+returns trigger
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  taken int;
+  max_capacity int;
+begin
+  select capacity into max_capacity
+  from public.activities
+  where id = new.activity_id
+  for update;
+
+  select count(*) into taken
+  from public.activity_signups
+  where activity_id = new.activity_id;
+
+  if taken >= max_capacity then
+    raise exception 'Aktivita je již plně obsazená';
+  end if;
+
+  return new;
+end;
+$$;
+
+create trigger before_activity_signup
+  before insert on public.activity_signups
+  for each row execute procedure public.check_activity_capacity();
+
+-- ─────────────────────────────────────────────
+-- ORGANIZÁTOŘI
+-- ─────────────────────────────────────────────
+--
+-- Přidání organizátora (účet už musí být zaregistrovaný) — SQL Editor:
+--   insert into public.organizers (profile_id)
+--   select id from auth.users where email = 'nekdo@example.cz';
+-- Odebrání:
+--   delete from public.organizers
+--   where profile_id = (select id from auth.users where email = 'nekdo@example.cz');
+--
+-- Organizátoři nedostávají žádné obecné RLS politiky na ostatní tabulky —
+-- všechno jde přes níže uvedené funkce, které oprávnění ověřují samy.
+-- Je tak na jednom místě vidět, co přesně organizátor vidí a smí měnit.
+
+create function public.is_organizer()
+returns boolean
+language sql
+security definer set search_path = public
+stable
+as $$
+  select exists (select 1 from public.organizers where profile_id = auth.uid());
+$$;
+
+revoke execute on function public.is_organizer() from public, anon;
+grant execute on function public.is_organizer() to authenticated;
+
+-- Všechny přihlášky daného ročníku včetně kontaktů. E-mail je jen
+-- v auth.users, kam se z API přímo nedostane, proto ho přidává tahle funkce.
+create function public.organizer_registrations(p_event_year int)
+returns table (
+  registration_id uuid,
+  registered_at timestamptz,
+  first_name text,
+  last_name text,
+  email text,
+  phone text,
+  category text,
+  experience text,
+  team_id uuid,
+  team_name text,
+  is_captain boolean,
+  interested_in_food boolean,
+  interested_in_sleepover boolean,
+  note text,
+  payment_status text
+)
+language plpgsql
+security definer set search_path = public
+stable
+as $$
+begin
+  if not public.is_organizer() then
+    raise exception 'Přístup jen pro organizátory.';
+  end if;
+
+  return query
+  select
+    r.id, r.created_at, p.first_name, p.last_name, u.email::text, p.phone,
+    r.category, r.experience, r.team_id, t.name, (t.created_by = r.profile_id),
+    r.interested_in_food, r.interested_in_sleepover, r.note, r.payment_status
+  from public.tournament_registrations r
+  join public.profiles p on p.id = r.profile_id
+  join auth.users u on u.id = r.profile_id
+  left join public.teams t on t.id = r.team_id
+  where r.event_year = p_event_year
+  order by r.created_at;
+end;
+$$;
+
+revoke execute on function public.organizer_registrations(int) from public, anon;
+grant execute on function public.organizer_registrations(int) to authenticated;
+
+-- Účty bez přihlášky na daný ročník — typicky nepotvrzený e-mail, nebo
+-- se dokončení přihlášky nepovedlo (např. neplatný kód týmu) a uživatel
+-- ji v profilu neopravil. pending_registration jsou údaje, které vyplnil
+-- při registraci a které ještě nebyly uloženy (viz js/registration-flow.js).
+-- Organizátoři se vynechávají, ti se na turnaj registrovat nemusí.
+create function public.organizer_incomplete_accounts(p_event_year int)
+returns table (
+  profile_id uuid,
+  account_created_at timestamptz,
+  email_confirmed boolean,
+  first_name text,
+  last_name text,
+  email text,
+  phone text,
+  pending_registration jsonb
+)
+language plpgsql
+security definer set search_path = public
+stable
+as $$
+begin
+  if not public.is_organizer() then
+    raise exception 'Přístup jen pro organizátory.';
+  end if;
+
+  return query
+  select
+    p.id, p.created_at, (u.email_confirmed_at is not null), p.first_name, p.last_name,
+    u.email::text, p.phone, nullif(u.raw_user_meta_data->'pending_registration', 'null'::jsonb)
+  from public.profiles p
+  join auth.users u on u.id = p.id
+  where not exists (
+      select 1 from public.tournament_registrations r
+      where r.profile_id = p.id and r.event_year = p_event_year
+    )
+    and not exists (select 1 from public.organizers o where o.profile_id = p.id)
+  order by p.created_at;
+end;
+$$;
+
+revoke execute on function public.organizer_incomplete_accounts(int) from public, anon;
+grant execute on function public.organizer_incomplete_accounts(int) to authenticated;
+
+-- Jediná věc, kterou organizátor u přihlášky mění: stav platby (platí se
+-- na místě v hotovosti).
+create function public.organizer_set_payment_status(p_registration_id uuid, p_status text)
+returns void
+language plpgsql
+security definer set search_path = public
+as $$
+begin
+  if not public.is_organizer() then
+    raise exception 'Přístup jen pro organizátory.';
+  end if;
+
+  update public.tournament_registrations
+  set payment_status = p_status
+  where id = p_registration_id;
+
+  if not found then
+    raise exception 'Přihláška nenalezena.';
+  end if;
+end;
+$$;
+
+revoke execute on function public.organizer_set_payment_status(uuid, text) from public, anon;
+grant execute on function public.organizer_set_payment_status(uuid, text) to authenticated;
+
+-- ─────────────────────────────────────────────
+-- RLS POLITIKY
+-- ─────────────────────────────────────────────
+
+-- profiles
+create policy "profiles: uživatel vidí jen sebe"
+  on public.profiles for select
+  using (auth.uid() = id);
+
+-- Spoluhráči se navzájem nevidí přes tabulky (dostali by i telefon atd.),
+-- jen přes funkci my_team_members(), která vrací jen jméno a kategorii.
+
+create policy "profiles: uživatel upravuje jen sebe"
+  on public.profiles for update
+  using (auth.uid() = id);
+
+-- Profil zakládá jen trigger handle_new_user() (insert politika proto není)
+-- a uživatel smí měnit jen kontaktní údaje — ne např. consent_at.
+revoke update on public.profiles from anon, authenticated;
+grant update (first_name, last_name, phone) on public.profiles to authenticated;
+
+-- teams
+create policy "teams: vidím jen svůj vlastní tým"
+  on public.teams for select
+  using (
+    auth.uid() = created_by
+    or id in (select public.my_team_ids())
+  );
+
+-- Týmy zakládá jen complete_tournament_registration() (insert politika
+-- proto není). Kapitán smí tým jen přejmenovat — ne měnit created_by,
+-- invite_code nebo event_year.
+create policy "teams: upravuje jen kapitán"
+  on public.teams for update
+  using (auth.uid() = created_by);
+
+revoke update on public.teams from anon, authenticated;
+grant update (name) on public.teams to authenticated;
+
+-- tournament_registrations
+create policy "registrace: uživatel vidí jen svou"
+  on public.tournament_registrations for select
+  using (auth.uid() = profile_id);
+
+-- Spoluhráči viz my_team_members() (jen jméno a kategorie, ne poznámka
+-- nebo stav platby).
+
+-- Insert/update politiky schválně nejsou: přihlášku zapisuje jen funkce
+-- complete_tournament_registration() (SECURITY DEFINER), která hlídá kód
+-- týmu a nikdy nesahá na payment_status. Přímý zápis přes API by jinak
+-- dovolil nastavit si payment_status = 'paid' nebo team_id cizího týmu.
+create policy "registrace: uživatel maže jen svou"
+  on public.tournament_registrations for delete
+  using (auth.uid() = profile_id);
+
+-- activities
+create policy "activities: veřejně čitelné (i bez přihlášení)"
+  on public.activities for select
+  using (true);
+
+-- activity_signups
+create policy "signups: uživatel vidí jen své přihlášky"
+  on public.activity_signups for select
+  using (auth.uid() = profile_id);
+
+create policy "signups: uživatel se přihlašuje jen sám sebe"
+  on public.activity_signups for insert
+  with check (auth.uid() = profile_id);
+
+create policy "signups: uživatel se může jen sám odhlásit"
+  on public.activity_signups for delete
+  using (auth.uid() = profile_id);
+
+-- ─────────────────────────────────────────────
+-- PRÁVA NA TABULKY (GRANT)
+-- ─────────────────────────────────────────────
+--
+-- Supabase projekt může být založený tak, že nové tabulky nejsou
+-- automaticky zpřístupněné přes Data API (role anon/authenticated na ně
+-- nemají žádná práva). Proto je tu výslovně vypsáno, co která role smí —
+-- RLS politiky výše pak ještě omezují, KTERÉ řádky. Co tu chybí (insert/
+-- update na přihlášky, cokoliv na organizers…), nejde přes API vůbec,
+-- jen přes SECURITY DEFINER funkce.
+
+grant select on public.profiles to authenticated;
+-- update (first_name, last_name, phone) je povolený výše u politik profiles
+
+grant select on public.teams to authenticated;
+-- update (name) je povolený výše u politik teams
+
+grant select, delete on public.tournament_registrations to authenticated;
+
+grant select on public.activities to anon, authenticated;
+
+grant select, insert, delete on public.activity_signups to authenticated;
+
+-- ─────────────────────────────────────────────
+-- VEŘEJNÝ POHLED NA OBSAZENOST
+-- ─────────────────────────────────────────────
+
+-- Pro zobrazení "X/Y obsazeno" na webu bez nutnosti odhalovat jednotlivé
+-- přihlášené osoby.
+create view public.activity_capacity as
+select
+  a.id as activity_id,
+  a.title,
+  a.capacity,
+  count(s.id) as taken,
+  a.capacity - count(s.id) as remaining
+from public.activities a
+left join public.activity_signups s on s.activity_id = a.id
+group by a.id, a.title, a.capacity;
+
+grant select on public.activity_capacity to anon, authenticated;

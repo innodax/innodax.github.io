@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nové heslo – FokusRoll</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="css/prihlaseni.css" />
+</head>
+<body>
+
+  <div id="nav-placeholder"></div>
+
+  <div class="login-wrap">
+    <div class="login-box">
+      <a href="index.html" class="login-logo">
+        <div class="login-logo-icon">
+          <img
+            src="img/logos/fokusroll-logo.svg"
+            alt=""
+            onerror="this.style.display='none';this.parentElement.textContent='🎲'"
+          />
+        </div>
+        <span class="login-logo-text">Fokus<span>Roll</span></span>
+      </a>
+      <h1>Nastavit nové heslo</h1>
+      <p class="subtitle" id="subtitle">Ověřuji odkaz…</p>
+
+      <div id="form-message" class="form-message"></div>
+
+      <form class="login-form" id="reset-form" hidden>
+        <div class="form-group">
+          <label for="password">Nové heslo</label>
+          <input type="password" id="password" name="password" minlength="6" autocomplete="new-password" required />
+        </div>
+        <div class="form-group">
+          <label for="password_again">Nové heslo znovu</label>
+          <input type="password" id="password_again" name="password_again" minlength="6" autocomplete="new-password" required />
+        </div>
+        <button type="submit" class="login-submit" id="submit-btn">Uložit nové heslo</button>
+      </form>
+
+      <p class="login-register" id="invalid-link-hint" hidden>Odkaz je neplatný nebo vypršel. <a href="prihlaseni.html">Vyžádejte si nový</a>.</p>
+    </div>
+  </div>
+
+  <script src="nav.js"></script>
+  <div id="footer-placeholder"></div>
+  <script src="footer.js"></script>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.0/dist/umd/supabase.js"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/registration-flow.js"></script>
+  <script>
+    const subtitleEl = document.getElementById('subtitle');
+    const messageEl = document.getElementById('form-message');
+    const resetForm = document.getElementById('reset-form');
+    const invalidLinkHint = document.getElementById('invalid-link-hint');
+    const submitBtn = document.getElementById('submit-btn');
+
+    function showMessage(text, type) {
+      messageEl.textContent = text;
+      messageEl.className = 'form-message visible ' + type;
+    }
+
+    (async () => {
+      // Odkaz z e-mailu nese obnovovací token v URL — supabase-js ho při
+      // načtení stránky automaticky zpracuje (detectSessionInUrl) a založí
+      // dočasnou session, se kterou jde zavolat updateUser({ password }).
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      if (session) {
+        subtitleEl.textContent = 'Zadejte nové heslo ke svému účtu.';
+        resetForm.hidden = false;
+      } else {
+        subtitleEl.textContent = '';
+        invalidLinkHint.hidden = false;
+      }
+    })();
+
+    resetForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      messageEl.className = 'form-message';
+
+      const password = resetForm.password.value;
+      if (password !== resetForm.password_again.value) {
+        showMessage('Hesla se neshodují.', 'error');
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Ukládám…';
+
+      const { error } = await supabaseClient.auth.updateUser({ password });
+
+      if (error) {
+        showMessage(translateAuthError(error), 'error');
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Uložit nové heslo';
+        return;
+      }
+
+      window.location.href = 'profil.html';
+    });
+  </script>
+</body>
+</html>

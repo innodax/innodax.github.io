@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Registrace – FokusRoll</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="css/registrace.css" />
+</head>
+<body>
+
+  <div id="nav-placeholder"></div>
+
+  <header class="page-header">
+    <div class="container">
+      <span class="section-label">Registrace</span>
+      <h1>Registrujte se na <span>Fokus Roll 2027</span></h1>
+      <p>Vytvořte si účet a rovnou vyplňte přihlášku na turnaj.</p>
+
+      <div class="reg-layout">
+        <form class="reg-form" id="reg-form" novalidate>
+
+          <div id="form-message" class="form-message"></div>
+
+          <div class="form-divider">Účet</div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="firstname">Jméno *</label>
+              <input type="text" id="firstname" name="firstname" placeholder="Jana" required />
+            </div>
+            <div class="form-group">
+              <label for="lastname">Příjmení *</label>
+              <input type="text" id="lastname" name="lastname" placeholder="Nováková" required />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="email">E-mail *</label>
+            <input type="email" id="email" name="email" placeholder="jana@email.cz" required />
+          </div>
+          <div class="form-group">
+            <label for="phone_number">Telefon *</label>
+            <div class="phone-input-row">
+              <select id="phone_prefix" name="phone_prefix">
+                <option value="+420" selected>+420 (Česko)</option>
+                <option value="+421">+421 (Slovensko)</option>
+              </select>
+              <input type="tel" id="phone_number" name="phone_number" inputmode="numeric" autocomplete="tel-national" placeholder="601234567" maxlength="9" required />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="password">Heslo *</label>
+              <input type="password" id="password" name="password" minlength="6" required autocomplete="new-password" />
+            </div>
+            <div class="form-group">
+              <label for="password_again">Heslo znovu *</label>
+              <input type="password" id="password_again" name="password_again" minlength="6" required autocomplete="new-password" />
+            </div>
+          </div>
+
+          <div class="form-divider" style="margin-top:32px">Účast na turnaji</div>
+          <div class="form-group">
+            <label for="category">Kategorie *</label>
+            <select id="category" name="category" required>
+              <option value="" disabled selected>Vyberte kategorii…</option>
+              <option value="weekend">Celý turnajový víkend</option>
+              <option value="saturday">Pouze sobotní program</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="experience">Zkušenosti s RPG</label>
+            <select id="experience" name="experience">
+              <option value="" disabled selected>Vyberte úroveň…</option>
+              <option value="beginner">Začátečník</option>
+              <option value="intermediate">Pokročilý</option>
+              <option value="expert">Veterán</option>
+            </select>
+          </div>
+          <div id="team-section" hidden>
+            <div class="form-divider" style="margin-top:32px">Tým</div>
+            <div class="form-group radio-group">
+              <label class="form-radio-option">
+                <input type="radio" name="team_mode" value="pripojit" />
+                Vložit kód týmu
+              </label>
+              <div class="form-radio-sub" id="team-code-wrap" hidden>
+                <input type="text" id="invite_code" name="invite_code" placeholder="Kód týmu od kapitána" />
+              </div>
+              <label class="form-radio-option">
+                <input type="radio" name="team_mode" value="zalozit" />
+                Zakládám nový tým
+              </label>
+              <div class="form-radio-sub" id="team-name-wrap" hidden>
+                <input type="text" id="team_name" name="team_name" placeholder="Název týmu" />
+              </div>
+              <label class="form-radio-option">
+                <input type="radio" name="team_mode" value="pozdeji" checked />
+                Kód týmu doplním později
+              </label>
+            </div>
+          </div>
+
+          <div class="form-divider" style="margin-top:32px">Ostatní údaje</div>
+          <div class="form-group radio-group">
+            <label class="form-radio-option">
+              <input type="checkbox" id="interested_in_food" name="interested_in_food" />
+              Mám předběžný zájem o stravu (nezávazné)
+            </label>
+            <label class="form-radio-option">
+              <input type="checkbox" id="interested_in_sleepover" name="interested_in_sleepover" />
+              Mám předběžný zájem o přespání (nezávazné)
+            </label>
+          </div>
+          <div class="form-group">
+            <label for="note">Poznámka</label>
+            <textarea id="note" name="note" placeholder="Máte speciální požadavky nebo dotazy?"></textarea>
+          </div>
+
+          <div class="form-group" style="margin-top:14px">
+            <label class="form-radio-option">
+              <input type="checkbox" id="gdpr_consent" name="gdpr_consent" required />
+              <span>Souhlasím se zpracováním osobních údajů dle <a href="ochrana-osobnich-udaju.html" target="_blank" style="color:var(--hot-orange)">zásad zpracování osobních údajů</a>. *</span>
+            </label>
+          </div>
+
+          <div id="turnstile-widget"></div>
+
+          <button type="submit" class="form-submit" id="submit-btn">Odeslat registraci →</button>
+        </form>
+
+        <aside class="reg-sidebar">
+          <div class="card sidebar-card">
+            <h3 class="card-label"><ion-icon name="calendar-outline"></ion-icon> Termín akce</h3>
+            <ul>
+              <li>Turnaj: <span class="highlight">9.–11. 4. 2027</span></li>
+              <li>Doprovodný program: <span class="highlight">sobota 10. 4.</span></li>
+            </ul>
+          </div>
+          <div class="card sidebar-card">
+            <h3 class="card-label"><ion-icon name="cash-outline"></ion-icon> Cena</h3>
+            <ul>
+              <li>Turnajový víkend: <span class="highlight">700 Kč</span> (+ volitelně 300 Kč za stravu)</li>
+              <li>Sobotní program: <span class="highlight">200 Kč</span></li>
+            </ul>
+            <p style="margin-top:10px">Platba na místě v hotovosti. Zájem o stravu prosím zaškrtněte už v registraci.</p>
+          </div>
+          <div class="card sidebar-card">
+            <h3 class="card-label"><ion-icon name="people-outline"></ion-icon> Registrace v týmu</h3>
+            <p>Kapitán týmu založí tým a dostane <strong style="color:var(--white)">kód skupiny</strong>, který pak předá ostatním členům. Kód můžete vložit rovnou při registraci, nebo ho doplnit později ve svém profilu.</p>
+          </div>
+          <div class="card sidebar-card">
+            <h3 class="card-label"><ion-icon name="help-circle-outline"></ion-icon> Otázky?</h3>
+            <p>Co vzít s sebou a další praktické informace najdete na stránce <a href="info.html" style="color:var(--hot-orange)">Praktické info</a>. Máte i přesto otázky? <a href="kontakty.html" style="color:var(--hot-orange)">Kontaktujte nás</a>.</p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </header>
+
+  <div id="footer-placeholder"></div>
+
+  <script type="module" src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.esm.js"></script>
+  <script nomodule src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.js"></script>
+  <script src="nav.js"></script>
+  <script src="footer.js"></script>
+
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.0/dist/umd/supabase.js"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/registration-flow.js"></script>
+  <script>
+    const form = document.getElementById('reg-form');
+    const messageEl = document.getElementById('form-message');
+    const submitBtn = document.getElementById('submit-btn');
+
+    // Telefon chceme bez mezer — mezery a všechno kromě číslic rovnou při
+    // psaní odstraníme, ať uživatel nemusí sám přemýšlet nad formátem.
+    const phoneNumberInput = document.getElementById('phone_number');
+    phoneNumberInput.addEventListener('input', () => {
+      phoneNumberInput.value = phoneNumberInput.value.replace(/\D/g, '');
+    });
+
+    function isValidEmail(value) {
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+    }
+
+    function isValidPhoneNumber(value) {
+      return /^[0-9]{9}$/.test(value);
+    }
+
+    // Vyplněné pole (i po ztrátě focusu) dostane oranžový rámeček, ať je na
+    // první pohled vidět, které pole si uživatel už všiml a vyplnil.
+    function syncFilledState(el) {
+      el.classList.toggle('filled', el.value.trim().length > 0);
+    }
+    const filledFields = form.querySelectorAll(
+      '.form-group input:not([type="checkbox"]):not([type="radio"]), .form-group select, .form-group textarea'
+    );
+    filledFields.forEach((el) => {
+      syncFilledState(el);
+      el.addEventListener('input', () => syncFilledState(el));
+      el.addEventListener('change', () => syncFilledState(el));
+    });
+
+    // Dokud je TURNSTILE_SITE_KEY jen TODO placeholder, captcha se prostě
+    // nezobrazí a signUp proběhne bez ní (viz js/supabase-config.js).
+    const turnstileEnabled = typeof TURNSTILE_SITE_KEY === 'string' && !TURNSTILE_SITE_KEY.startsWith('TODO');
+    let turnstileToken = null;
+    if (turnstileEnabled && window.turnstile) {
+      window.turnstile.render('#turnstile-widget', {
+        sitekey: TURNSTILE_SITE_KEY,
+        callback: (token) => { turnstileToken = token; },
+        'expired-callback': () => { turnstileToken = null; },
+      });
+    }
+
+    document.querySelectorAll('input[name="team_mode"]').forEach((radio) => {
+      radio.addEventListener('change', () => {
+        const mode = form.team_mode.value;
+        document.getElementById('team-name-wrap').hidden = mode !== 'zalozit';
+        document.getElementById('team-code-wrap').hidden = mode !== 'pripojit';
+      });
+    });
+
+    // Tým dává smysl jen pro účastníky celého turnajového víkendu —
+    // sobotní program je bez týmů, takže sekci schováme a resetujeme.
+    const teamSection = document.getElementById('team-section');
+    form.category.addEventListener('change', () => {
+      const showTeam = form.category.value === 'weekend';
+      teamSection.hidden = !showTeam;
+      if (!showTeam) {
+        form.team_mode.value = 'pozdeji';
+        document.getElementById('team-name-wrap').hidden = true;
+        document.getElementById('team-code-wrap').hidden = true;
+        document.getElementById('team_name').value = '';
+        document.getElementById('invite_code').value = '';
+      }
+    });
+
+    function showMessage(text, type) {
+      messageEl.textContent = text;
+      messageEl.className = 'form-message visible ' + type;
+    }
+
+    // Vypíše všechny nasbírané chyby jako seznam a odscrolluje k němu —
+    // na rozdíl od showMessage() se používá jen při validaci před odesláním,
+    // kde chceme uživateli ukázat rovnou vše, co je špatně, ne jen první chybu.
+    function showErrorList(errors) {
+      messageEl.textContent = '';
+      const list = document.createElement('ul');
+      errors.forEach((text) => {
+        const item = document.createElement('li');
+        item.textContent = text;
+        list.appendChild(item);
+      });
+      messageEl.appendChild(list);
+      messageEl.className = 'form-message visible error';
+      // Ne scrollIntoView na messageEl — to zarovná jeho horní okraj na y=0
+      // ve viewportu, kde ho ale překryje fixní menu (position: fixed).
+      // Zprávy jsou vždy blízko vrcholu formuláře, takže stačí na začátek stránky.
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function setFieldError(el) {
+      if (el) el.classList.add('input-error');
+    }
+
+    function clearFieldErrors() {
+      form.querySelectorAll('.input-error').forEach((el) => el.classList.remove('input-error'));
+    }
+
+    form.querySelectorAll('input, select, textarea').forEach((el) => {
+      el.addEventListener('input', () => el.classList.remove('input-error'));
+      el.addEventListener('change', () => el.classList.remove('input-error'));
+    });
+
+    function setLoading(loading) {
+      submitBtn.disabled = loading;
+      submitBtn.textContent = loading ? 'Odesílám…' : 'Odeslat registraci →';
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      messageEl.className = 'form-message';
+      clearFieldErrors();
+
+      const errors = [];
+
+      if (!form.firstname.value.trim()) {
+        errors.push('Zadejte jméno.');
+        setFieldError(form.firstname);
+      }
+      if (!form.lastname.value.trim()) {
+        errors.push('Zadejte příjmení.');
+        setFieldError(form.lastname);
+      }
+
+      const email = form.email.value.trim();
+      if (!isValidEmail(email)) {
+        errors.push('Zadejte platnou e-mailovou adresu (musí obsahovat @ a tečku).');
+        setFieldError(form.email);
+      }
+
+      const phonePrefix = form.phone_prefix.value;
+      const phoneNumber = form.phone_number.value.trim();
+      if (!isValidPhoneNumber(phoneNumber)) {
+        errors.push('Zadejte telefonní číslo bez mezer – přesně 9 číslic.');
+        setFieldError(form.phone_number);
+      }
+      const phone = phonePrefix + phoneNumber;
+
+      const password = form.password.value;
+      const passwordAgain = form.password_again.value;
+      if (password.length < 6) {
+        errors.push('Heslo musí mít alespoň 6 znaků.');
+        setFieldError(form.password);
+      }
+      if (password !== passwordAgain) {
+        errors.push('Hesla se neshodují.');
+        setFieldError(form.password_again);
+      }
+
+      // Bez zapnuté sekce Tým (mimo turnajový víkend) se registruje vždy bez týmu.
+      const teamMode = teamSection.hidden ? 'pozdeji' : form.team_mode.value;
+      const teamName = form.team_name.value.trim();
+      const inviteCode = form.invite_code.value.trim();
+      if (teamMode === 'zalozit' && !teamName) {
+        errors.push('Zadejte název týmu.');
+        setFieldError(form.team_name);
+      }
+      if (teamMode === 'pripojit' && !inviteCode) {
+        errors.push('Zadejte kód týmu.');
+        setFieldError(form.invite_code);
+      }
+
+      if (!form.category.value) {
+        errors.push('Vyberte kategorii účasti.');
+        setFieldError(form.category);
+      }
+
+      if (!form.gdpr_consent.checked) {
+        errors.push('Musíte souhlasit se zpracováním osobních údajů.');
+        setFieldError(form.gdpr_consent);
+      }
+
+      if (turnstileEnabled && !turnstileToken) {
+        errors.push('Potvrďte prosím, že nejste robot.');
+      }
+
+      if (errors.length > 0) {
+        showErrorList(errors);
+        return;
+      }
+
+      const pending = {
+        category: form.category.value,
+        experience: form.experience.value,
+        interestedInFood: form.interested_in_food.checked,
+        interestedInSleepover: form.interested_in_sleepover.checked,
+        note: form.note.value.trim(),
+        // „Doplním později“ je pro databázi totéž co bez týmu.
+        teamMode: teamMode === 'pozdeji' ? 'sam' : teamMode,
+        teamName,
+        inviteCode,
+      };
+
+      setLoading(true);
+      const { data, error } = await supabaseClient.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            first_name: form.firstname.value.trim(),
+            last_name: form.lastname.value.trim(),
+            phone,
+            consent: form.gdpr_consent.checked ? 'true' : 'false',
+            [PENDING_REGISTRATION_META_KEY]: pending,
+          },
+          emailRedirectTo: window.location.origin + window.location.pathname.replace('registrace.html', 'prihlaseni.html'),
+          captchaToken: turnstileToken || undefined,
+        },
+      });
+
+      if (error) {
+        // Turnstile token je jednorázový, po neúspěšném pokusu je potřeba nový.
+        if (turnstileEnabled) { window.turnstile.reset(); turnstileToken = null; }
+        showMessage(translateAuthError(error), 'error');
+        setLoading(false);
+        return;
+      }
+
+      if (data.session) {
+        try {
+          await completeTournamentRegistration(data.user, pending);
+          await clearPendingRegistration();
+          window.location.href = 'profil.html';
+          return;
+        } catch (err) {
+          showMessage(err.message, 'error');
+          setLoading(false);
+          return;
+        }
+      }
+
+      showMessage('Účet je založený. Zkontrolujte e-mail a potvrďte registraci kliknutím na odkaz – přihláška na turnaj se pak dokončí automaticky.', 'success');
+      form.reset();
+      if (turnstileEnabled) { window.turnstile.reset(); turnstileToken = null; }
+      setLoading(false);
+    });
+  </script>
+</body>
+</html>

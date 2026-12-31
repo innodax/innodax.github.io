@@ -1,0 +1,109 @@
+.profil-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: 560px;
+  margin: 0 auto;
+}
+.profil-card { width: 100%; }
+
+/* team-mode-section je jen obalový div (kvůli show/hide podle kategorie),
+   ne přímé dítě .reg-form, takže nedostává jeho gap: 18px automaticky.
+   [hidden] musí mít vyšší specificitu než #team-mode-section samotné,
+   jinak by autorské display:flex přebilo výchozí [hidden] { display:none }. */
+#team-mode-section { display: flex; flex-direction: column; gap: 18px; }
+#team-mode-section[hidden] { display: none; }
+
+.team-rename-wrap { display: flex; gap: 8px; margin-top: 14px; }
+.team-input {
+  flex: 1;
+  border: 1px solid var(--evil-gray);
+  border-radius: 8px;
+  padding: 9px 12px;
+  color: var(--white);
+  background: var(--dark-gray);
+  font-family: 'Inter', sans-serif;
+  font-size: 0.9rem;
+  outline: none;
+}
+.team-input:focus { border-color: var(--hot-orange); }
+
+.team-members-list {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.team-members-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.9rem;
+  color: var(--white);
+  padding: 8px 0;
+  border-top: 1px solid var(--evil-gray);
+}
+.team-members-list li:first-child { border-top: none; padding-top: 0; }
+.team-member-remove {
+  background: none;
+  border: 1px solid var(--evil-gray);
+  color: var(--light-gray);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 0.78rem;
+  cursor: pointer;
+  font-family: 'Inter', sans-serif;
+  transition: color 0.15s, border-color 0.15s;
+}
+.team-member-remove:hover { color: #ff9a9a; border-color: #ff9a9a; }
+
+.cancel-registration-btn {
+  display: block;
+  width: 100%;
+  background: none;
+  border: none;
+  color: var(--light-gray);
+  font-size: 0.85rem;
+  font-family: 'Inter', sans-serif;
+  text-align: center;
+  padding: 10px;
+  margin-top: 4px;
+  cursor: pointer;
+  text-decoration: underline;
+  transition: color 0.15s;
+}
+.cancel-registration-btn:hover { color: #ff9a9a; }
+
+.account-subform { display: flex; flex-direction: column; gap: 14px; margin-top: 18px; }
+.account-subform:first-of-type { margin-top: 14px; }
+
+.team-size-info { margin-top: 14px; font-size: 0.85rem; color: var(--light-gray); }
+.team-member-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.captain-leave-hint {
+  margin-top: 14px;
+  font-size: 0.82rem;
+  color: var(--light-gray);
+  border-left: 2px solid var(--hot-orange);
+  padding-left: 10px;
+}
+
+.account-delete { display: flex; flex-direction: column; gap: 10px; margin-top: 28px; }
+.account-delete p { font-size: 0.85rem; color: var(--light-gray); }
+.account-delete-btn {
+  align-self: flex-start;
+  background: none;
+  border: 1px solid #ff9a9a;
+  color: #ff9a9a;
+  border-radius: 8px;
+  padding: 9px 16px;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.account-delete-btn:hover { background: #ff9a9a; color: var(--dark-gray); }
+.account-delete-btn:disabled { opacity: 0.6; cursor: default; }
+.team-member-transfer:hover { color: var(--hot-orange); border-color: var(--hot-orange); }

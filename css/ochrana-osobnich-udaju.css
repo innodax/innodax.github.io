@@ -1,0 +1,8 @@
+.legal-content { max-width: 720px; margin: 0 auto; }
+.legal-content h2 { font-size: 1.15rem; font-weight: 700; color: var(--white); margin-top: 36px; margin-bottom: 10px; }
+.legal-content h2:first-child { margin-top: 0; }
+.legal-content p,
+.legal-content li { font-size: 0.92rem; color: var(--light-gray); line-height: 1.75; }
+.legal-content ul { padding-left: 20px; margin-top: 8px; }
+.legal-content a { color: var(--hot-orange); text-decoration: none; }
+.legal-content a:hover { text-decoration: underline; }

@@ -150,6 +150,21 @@ body {
   gap: 8px;
   margin-left: auto;
 }
+.nav-login,
+.nav-cta {
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: opacity 0.15s, background-color 0.15s;
+}
+.nav-login { color: var(--black); }
+.nav-login:hover, .nav-login.active { background: rgba(0,0,0,0.08); }
+.nav-cta { background: var(--black); color: var(--hot-orange); }
+.nav-cta:hover { opacity: 0.85; }
+
 .nav-burger {
   display: none;
   flex-direction: column;
@@ -194,6 +209,26 @@ body {
   animation: fadeIn 0.2s ease;
 }
 .nav-drawer.open { display: flex; }
+.drawer-auth {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(0,0,0,0.2);
+}
+.drawer-auth a {
+  display: block;
+  padding: 14px 20px;
+  border-radius: 10px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  color: var(--black);
+}
+.drawer-auth .drawer-cta { background: var(--black); color: var(--hot-orange); }
+.drawer-auth .drawer-login { border: 2px solid var(--black); }
 .nav-drawer > a {
   display: block;
   padding: 16px 20px;
@@ -382,6 +417,9 @@ footer {
 }
 .footer-contact a ion-icon { font-size: 1rem; color: var(--white); }
 .footer-contact a:hover { color: var(--white); }
+.footer-legal { border-top: 1px solid var(--gray); padding-top: 16px; }
+.footer-legal a { font-size: 0.8rem; color: var(--evil-gray); text-decoration: none; transition: color 0.15s; }
+.footer-legal a:hover { color: var(--light-gray); }
 
 .toc-mobile { background: var(--gray); border-bottom: 1px solid rgba(255,255,255,0.06); }
 @media (min-width: 1536px) { .toc-mobile { display: none; } }
@@ -500,4 +538,136 @@ footer {
   margin-bottom: 10px;
 }
 .card-label ion-icon { font-size: 1rem; flex-shrink: 0; display: block; }
+
+/* ─── FORM (shared base for login/registration/profile forms) ─── */
+.form-group { display: flex; flex-direction: column; gap: 6px; }
+.form-group label { font-size: 0.85rem; font-weight: 600; color: var(--light-gray); }
+.form-group input:not([type="checkbox"]):not([type="radio"]),
+.form-group select,
+.form-group textarea {
+  border: 1px solid var(--evil-gray);
+  border-radius: 8px;
+  padding: 11px 14px;
+  color: var(--white);
+  font-family: 'Inter', sans-serif;
+  font-size: 0.9rem;
+  /* Bez explicitního line-height dědí input/textarea/select hodnotu 1.6
+     z body — Chrome ji uměl při focusu/blur přepočítat s jinými zaokrouhlenými
+     px, což se projevilo jako skok sousedních polí o 1px. Napevno danou
+     hodnotou (nezávislou na focusu) se přepočet eliminuje. */
+  line-height: normal;
+  /* Zvýraznění focusu řešíme přes outline, ne přes border-color — border
+     je součástí box modelu a jeho změna (i jen barvy) uměla u některých
+     prohlížečů v CSS gridu/flexboxu vyvolat přepočet výšky řádku o 1px.
+     Outline je podle specifikace mimo layout, takže nic posunout nemůže.
+     Bez transition, ať focus nevytváří samostatnou compositing vrstvu. */
+  outline: 2px solid transparent;
+  outline-offset: -1px;
+  width: 100%;
+}
+.form-group input:not([type="checkbox"]):not([type="radio"]):focus,
+.form-group select:focus,
+.form-group textarea:focus { outline-color: var(--hot-orange); }
+
+/* Chrome si po vyplnění/autofillu vynucuje bílé pozadí a tmavý text, které
+   běžné background/color přebít nedokáže — musí se přes box-shadow (ten
+   Chrome nepřebíjí) a -webkit-text-fill-color. Velké zpoždění transition
+   zabrání viditelnému bílému bliknutí těsně po autofillu. */
+.form-group input:-webkit-autofill,
+.form-group input:-webkit-autofill:hover,
+.form-group input:-webkit-autofill:focus,
+.form-group textarea:-webkit-autofill,
+.form-group select:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px var(--gray) inset;
+  -webkit-text-fill-color: var(--white);
+  transition: background-color 5000s ease-in-out 0s;
+}
+.form-group.radio-group { gap: 10px; }
+.form-radio-option { display: flex; align-items: flex-start; gap: 10px; font-size: 0.9rem; color: var(--white); cursor: pointer; }
+
+/* Nativní vzhled necháváme na accent-color, ale ten na tmavém pozadí
+   (zvlášť v needing/needing stavu na Linuxu) často splyne s pozadím skoro
+   neviditelně — proto checkbox/radio kreslíme vlastní, ať je vidět vždy. */
+.form-radio-option input {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  margin-top: 2px;
+  border: 2px solid var(--hot-orange);
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  position: relative;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.form-radio-option input[type="radio"] { border-radius: 50%; }
+.form-radio-option input:checked { background: var(--hot-orange); }
+.form-radio-option input[type="checkbox"]:checked::after {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 1px;
+  width: 5px;
+  height: 9px;
+  border: solid var(--black);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.form-radio-option input[type="radio"]:checked::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--black);
+  transform: translate(-50%, -50%);
+}
+.form-radio-option input:focus-visible { outline: 2px solid var(--hot-orange); outline-offset: 2px; }
+.form-radio-option .form-radio-sub { margin-top: 8px; margin-left: 24px; }
+
+/* Vyplněné pole (má hodnotu, i bez focusu) dostane oranžový rámeček, ať je
+   na první pohled vidět, co uživatel už vyplnil. .input-error má přednost
+   (viz pořadí pravidel), aby chyba u vyplněného pole nezmizela pod filled. */
+.form-group input:not([type="checkbox"]):not([type="radio"]).filled,
+.form-group select.filled,
+.form-group textarea.filled { outline-color: var(--hot-orange); }
+
+.form-group input:not([type="checkbox"]):not([type="radio"]).input-error,
+.form-group select.input-error,
+.form-group textarea.input-error { outline-color: #ff9a9a; }
+.form-radio-option input.input-error { border-color: #ff9a9a; }
+.form-message ul { margin: 0; padding-left: 18px; }
+.form-message li { margin-top: 2px; }
+.form-message li:first-child { margin-top: 0; }
+
+.form-message {
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 0.85rem;
+  line-height: 1.6;
+  display: none;
+}
+.form-message.visible { display: block; }
+.form-message.error { background: rgba(220,60,60,0.12); border: 1px solid rgba(220,60,60,0.4); color: #ff9a9a; }
+.form-message.success { background: rgba(70,180,110,0.12); border: 1px solid rgba(70,180,110,0.4); color: #8fe0b0; }
+
+.btn-secondary {
+  display: inline-flex;
+  padding: 13px 28px;
+  background: transparent;
+  color: var(--beige);
+  font-size: 0.95rem;
+  font-weight: 600;
+  border-radius: 10px;
+  text-decoration: none;
+  border: 1px solid var(--evil-gray);
+  cursor: pointer;
+  font-family: 'Inter', sans-serif;
+  transition: color 0.15s, border-color 0.15s, transform 0.1s;
+}
+.btn-secondary:hover { color: var(--white); border-color: var(--white); transform: translateY(-1px); }
 
