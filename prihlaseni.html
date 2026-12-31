@@ -16,22 +16,13 @@
 
   <div class="login-wrap">
     <div class="login-box">
-      <a href="/" class="login-logo">
-        <div class="login-logo-icon">
-          <img
-            src="img/logos/fokusroll-logo.svg"
-            alt=""
-            onerror="this.style.display='none';this.parentElement.textContent='🎲'"
-          />
-        </div>
-        <span class="login-logo-text">Fokus<span>Roll</span></span>
-      </a>
       <h1>Přihlásit se</h1>
-      <p class="subtitle" id="subtitle">Zadejte své přihlašovací údaje.</p>
+      <!-- Prázdné; JS sem píše stav („Už jste přihlášeni…“, „Dokončuji přihlášku…“). -->
+      <p class="subtitle" id="subtitle"></p>
 
       <div id="form-message" class="form-message"></div>
 
-      <form class="login-form" id="login-form">
+      <form class="login-form" id="login-form" novalidate>
         <div class="form-group">
           <label for="email">E-mail</label>
           <input type="email" id="email" name="email" placeholder="vas@email.cz" autocomplete="email" required />
@@ -40,23 +31,11 @@
           <label for="password">Heslo</label>
           <input type="password" id="password" name="password" placeholder="••••••••" autocomplete="current-password" required />
         </div>
-        <div class="form-footer">
-          <span></span>
-          <a href="#" id="forgot-link">Zapomenuté heslo?</a>
-        </div>
-        <button type="submit" class="login-submit" id="submit-btn">Přihlásit se</button>
+        <button type="submit" class="login-submit" id="submit-btn"><span class="btn-label">Přihlásit se</span></button>
       </form>
 
-      <form class="login-form" id="forgot-form" hidden>
-        <div class="form-group">
-          <label for="forgot-email">E-mail</label>
-          <input type="email" id="forgot-email" name="forgot-email" placeholder="vas@email.cz" autocomplete="email" required />
-        </div>
-        <button type="submit" class="login-submit" id="forgot-submit-btn">Odeslat odkaz pro obnovení</button>
-        <p class="login-register"><a href="#" id="back-to-login">← Zpět na přihlášení</a></p>
-      </form>
-
-      <p class="login-register" id="register-hint">Ještě nemáte účet? <a href="/registrace">Registrujte se</a></p>
+      <p class="login-register">Ještě nemáte účet? <a href="/registrace">Registrujte se</a></p>
+      <p class="login-forgot"><a href="/zapomenute-heslo" id="forgot-link">Zapomenuté heslo?</a></p>
     </div>
   </div>
 
@@ -68,58 +47,80 @@
   <script src="js/supabase-config.js"></script>
   <script src="js/supabase-client.js"></script>
   <script src="js/registration-flow.js"></script>
+  <script src="js/form-errors.js"></script>
   <script>
     const form = document.getElementById('login-form');
-    const forgotForm = document.getElementById('forgot-form');
-    const registerHint = document.getElementById('register-hint');
     const messageEl = document.getElementById('form-message');
     const subtitleEl = document.getElementById('subtitle');
     const submitBtn = document.getElementById('submit-btn');
 
-    function showMessage(text, type) {
-      messageEl.textContent = text;
-      messageEl.className = 'form-message visible ' + type;
+    const loginBox = document.querySelector('.login-box');
+
+    function forgotUrl() {
+      const email = form.email.value.trim();
+      return '/zapomenute-heslo' + (email ? '?email=' + encodeURIComponent(email) : '');
     }
 
-    function showForgotForm(show) {
-      form.hidden = show;
-      forgotForm.hidden = !show;
-      registerHint.hidden = show;
-      messageEl.className = 'form-message';
-    }
+    // Vyplněný e-mail se předá na stránku zapomenutého hesla, ať ho
+    // uživatel nemusí psát znovu.
+    const forgotLink = document.getElementById('forgot-link');
+    forgotLink.addEventListener('click', () => { forgotLink.href = forgotUrl(); });
 
-    document.getElementById('forgot-link').addEventListener('click', (e) => {
-      e.preventDefault();
-      showForgotForm(true);
-    });
-    document.getElementById('back-to-login').addEventListener('click', (e) => {
-      e.preventDefault();
-      showForgotForm(false);
-    });
-
-    forgotForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const forgotSubmitBtn = document.getElementById('forgot-submit-btn');
-      forgotSubmitBtn.disabled = true;
-      forgotSubmitBtn.textContent = 'Odesílám…';
-
-      const { error } = await supabaseClient.auth.resetPasswordForEmail(
-        document.getElementById('forgot-email').value.trim(),
-        { redirectTo: window.location.origin + '/nove-heslo' }
-      );
-
-      // Schválně neřešíme, jestli e-mail v databázi existuje nebo ne —
-      // stejná odpověď pro oba případy, ať nejde přes tenhle formulář
-      // zjistit, které e-maily jsou zaregistrované.
-      if (error) {
-        showMessage(translateAuthError(error), 'error');
-      } else {
-        showMessage('Pokud je e-mail zaregistrovaný, poslali jsme na něj odkaz pro obnovení hesla.', 'success');
-        forgotForm.reset();
+    function validate() {
+      const email = form.email.value.trim();
+      let firstInvalid = null;
+      if (!email) {
+        FormErrors.field(form.email, 'Zadejte e-mail.');
+        firstInvalid = form.email;
+      } else if (!isValidEmail(email)) {
+        FormErrors.field(form.email, 'Zadejte e-mail ve tvaru jmeno@domena.cz.');
+        firstInvalid = form.email;
       }
-      forgotSubmitBtn.disabled = false;
-      forgotSubmitBtn.textContent = 'Odeslat odkaz pro obnovení';
-    });
+      if (!form.password.value) {
+        FormErrors.field(form.password, 'Zadejte heslo.');
+        firstInvalid = firstInvalid || form.password;
+      }
+      if (firstInvalid) firstInvalid.focus();
+      return !firstInvalid;
+    }
+
+    function showLoginError(error) {
+      const code = authErrorCode(error);
+
+      if (code === 'invalid_credentials') {
+        // Záměrně obecně — neříkáme, jestli je špatně e-mail, nebo heslo.
+        // Hláška je u hesla, protože to se opravuje nejčastěji; heslo
+        // vymažeme a vrátíme do něj kurzor. Odkaz na zapomenuté heslo je
+        // hned pod formulářem, do hlášky ho nedáváme.
+        form.password.value = '';
+        FormErrors.field(form.password, 'Špatný e-mail nebo heslo.');
+        form.password.focus();
+        FormErrors.shake(loginBox);
+        return;
+      }
+
+      if (code === 'email_not_confirmed') {
+        FormErrors.form(messageEl, translateAuthError(error), {
+          label: 'Poslat potvrzovací e-mail znovu',
+          onClick: async (btn) => {
+            btn.disabled = true;
+            const { error: resendError } = await supabaseClient.auth.resend({
+              type: 'signup',
+              email: form.email.value.trim(),
+              options: { emailRedirectTo: window.location.origin + '/prihlaseni' },
+            });
+            if (resendError) {
+              FormErrors.form(messageEl, translateAuthError(resendError));
+            } else {
+              FormErrors.success(messageEl, 'Potvrzovací e-mail jsme poslali znovu. Zkontrolujte schránku, případně i spam.');
+            }
+          },
+        });
+        return;
+      }
+
+      FormErrors.form(messageEl, translateAuthError(error));
+    }
 
     async function afterLogin(user) {
       await refreshOrganizerFlag();
@@ -149,23 +150,27 @@
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      messageEl.className = 'form-message';
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Přihlašuji…';
+      FormErrors.clear(form, messageEl);
+      if (!validate()) return;
 
-      const { data, error } = await supabaseClient.auth.signInWithPassword({
-        email: form.email.value.trim(),
-        password: form.password.value,
-      });
+      FormErrors.busy(submitBtn, true);
+      let result;
+      try {
+        result = await supabaseClient.auth.signInWithPassword({
+          email: form.email.value.trim(),
+          password: form.password.value,
+        });
+      } catch (err) {
+        result = { error: err };
+      }
 
-      if (error) {
-        showMessage(translateAuthError(error), 'error');
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Přihlásit se';
+      if (result.error) {
+        showLoginError(result.error);
+        FormErrors.busy(submitBtn, false);
         return;
       }
 
-      await afterLogin(data.user);
+      await afterLogin(result.data.user);
     });
   </script>
 </body>

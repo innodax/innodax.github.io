@@ -23,8 +23,6 @@
       <div class="reg-layout">
         <form class="reg-form" id="reg-form" novalidate>
 
-          <div id="form-message" class="form-message"></div>
-
           <div class="form-divider">Účet</div>
           <div class="form-row">
             <div class="form-group">
@@ -53,11 +51,12 @@
           <div class="form-row">
             <div class="form-group">
               <label for="password">Heslo *</label>
-              <input type="password" id="password" name="password" minlength="6" required autocomplete="new-password" />
+              <input type="password" id="password" name="password" minlength="8" required autocomplete="new-password" aria-describedby="password-hint" />
+              <p class="field-hint" id="password-hint">Alespoň 8 znaků, aspoň jedno písmeno a jedna číslice.</p>
             </div>
             <div class="form-group">
               <label for="password_again">Heslo znovu *</label>
-              <input type="password" id="password_again" name="password_again" minlength="6" required autocomplete="new-password" />
+              <input type="password" id="password_again" name="password_again" minlength="8" required autocomplete="new-password" />
             </div>
           </div>
 
@@ -127,9 +126,16 @@
           </div>
 
           <div id="turnstile-widget"></div>
+          <div id="submit-message" class="form-message"></div>
 
-          <button type="submit" class="form-submit" id="submit-btn">Odeslat registraci →</button>
+          <button type="submit" class="form-submit" id="submit-btn"><span class="btn-label">Odeslat registraci →</span></button>
         </form>
+
+        <div class="card reg-done" id="reg-done" hidden role="status">
+          <h2>Ještě potvrďte e-mail</h2>
+          <p>Účet je založený. Na adresu <strong id="reg-done-email"></strong> jsme poslali odkaz pro potvrzení registrace.</p>
+          <p>Po kliknutí na odkaz se přihlaste a přihláška na turnaj se dokončí automaticky. Pokud e-mail nedorazí do pár minut, zkontrolujte složku se spamem.</p>
+        </div>
 
         <aside class="reg-sidebar">
           <div class="card sidebar-card">
@@ -172,10 +178,20 @@
   <script src="js/supabase-config.js"></script>
   <script src="js/supabase-client.js"></script>
   <script src="js/registration-flow.js"></script>
+  <script src="js/form-errors.js"></script>
   <script>
     const form = document.getElementById('reg-form');
-    const messageEl = document.getElementById('form-message');
+    // Chyby, které se netýkají jednoho pole (server, síť, captcha), se
+    // ukazují u tlačítka Odeslat — tam, kde uživatel zrovna je.
+    const messageEl = document.getElementById('submit-message');
     const submitBtn = document.getElementById('submit-btn');
+
+    // Přihlášený uživatel už účet má — místo formuláře pro nový účet ho
+    // pošleme do profilu, kde přihlášku vidí a upraví. replace(), ať ho
+    // tlačítko Zpět nevrací znovu sem do smyčky přesměrování.
+    supabaseClient.auth.getSession().then(({ data: { session } }) => {
+      if (session) window.location.replace('/profil');
+    });
 
     // Telefon chceme bez mezer — mezery a všechno kromě číslic rovnou při
     // psaní odstraníme, ať uživatel nemusí sám přemýšlet nad formátem.
@@ -183,10 +199,6 @@
     phoneNumberInput.addEventListener('input', () => {
       phoneNumberInput.value = phoneNumberInput.value.replace(/\D/g, '');
     });
-
-    function isValidEmail(value) {
-      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
-    }
 
     function isValidPhoneNumber(value) {
       return /^[0-9]{9}$/.test(value);
@@ -241,118 +253,59 @@
       }
     });
 
-    function showMessage(text, type) {
-      messageEl.textContent = text;
-      messageEl.className = 'form-message visible ' + type;
-    }
-
-    // Vypíše všechny nasbírané chyby jako seznam a odscrolluje k němu —
-    // na rozdíl od showMessage() se používá jen při validaci před odesláním,
-    // kde chceme uživateli ukázat rovnou vše, co je špatně, ne jen první chybu.
-    function showErrorList(errors) {
-      messageEl.textContent = '';
-      const list = document.createElement('ul');
-      errors.forEach((text) => {
-        const item = document.createElement('li');
-        item.textContent = text;
-        list.appendChild(item);
-      });
-      messageEl.appendChild(list);
-      messageEl.className = 'form-message visible error';
-      // Ne scrollIntoView na messageEl — to zarovná jeho horní okraj na y=0
-      // ve viewportu, kde ho ale překryje fixní menu (position: fixed).
-      // Zprávy jsou vždy blízko vrcholu formuláře, takže stačí na začátek stránky.
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-
-    function setFieldError(el) {
-      if (el) el.classList.add('input-error');
-    }
-
-    function clearFieldErrors() {
-      form.querySelectorAll('.input-error').forEach((el) => el.classList.remove('input-error'));
-    }
-
-    form.querySelectorAll('input, select, textarea').forEach((el) => {
-      el.addEventListener('input', () => el.classList.remove('input-error'));
-      el.addEventListener('change', () => el.classList.remove('input-error'));
-    });
-
     function setLoading(loading) {
-      submitBtn.disabled = loading;
-      submitBtn.textContent = loading ? 'Odesílám…' : 'Odeslat registraci →';
+      FormErrors.busy(submitBtn, loading);
     }
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      messageEl.className = 'form-message';
-      clearFieldErrors();
+      FormErrors.clear(form, messageEl);
 
-      const errors = [];
-
-      if (!form.firstname.value.trim()) {
-        errors.push('Zadejte jméno.');
-        setFieldError(form.firstname);
-      }
-      if (!form.lastname.value.trim()) {
-        errors.push('Zadejte příjmení.');
-        setFieldError(form.lastname);
-      }
+      // Všechny chyby najednou, každá u svého pole; stránka se pak posune
+      // na první z nich.
+      if (!form.firstname.value.trim()) FormErrors.field(form.firstname, 'Zadejte jméno.');
+      if (!form.lastname.value.trim()) FormErrors.field(form.lastname, 'Zadejte příjmení.');
 
       const email = form.email.value.trim();
-      if (!isValidEmail(email)) {
-        errors.push('Zadejte platnou e-mailovou adresu (musí obsahovat @ a tečku).');
-        setFieldError(form.email);
+      if (!email) {
+        FormErrors.field(form.email, 'Zadejte e-mail.');
+      } else if (!isValidEmail(email)) {
+        FormErrors.field(form.email, 'Zadejte e-mail ve tvaru jmeno@domena.cz.');
       }
 
       const phonePrefix = form.phone_prefix.value;
       const phoneNumber = form.phone_number.value.trim();
       if (!isValidPhoneNumber(phoneNumber)) {
-        errors.push('Zadejte telefonní číslo bez mezer – přesně 9 číslic.');
-        setFieldError(form.phone_number);
+        FormErrors.field(form.phone_number, 'Zadejte telefonní číslo bez mezer – přesně 9 číslic.');
       }
       const phone = phonePrefix + phoneNumber;
 
       const password = form.password.value;
       const passwordAgain = form.password_again.value;
-      if (password.length < 6) {
-        errors.push('Heslo musí mít alespoň 6 znaků.');
-        setFieldError(form.password);
+      const passwordError = passwordProblem(password);
+      if (passwordError) {
+        FormErrors.field(form.password, passwordError);
+      } else if (password !== passwordAgain) {
+        FormErrors.field(form.password_again, 'Hesla se neshodují.');
       }
-      if (password !== passwordAgain) {
-        errors.push('Hesla se neshodují.');
-        setFieldError(form.password_again);
-      }
+
+      if (!form.category.value) FormErrors.field(form.category, 'Vyberte kategorii účasti.');
 
       // Bez zapnuté sekce Tým (mimo turnajový víkend) se registruje vždy bez týmu.
       const teamMode = teamSection.hidden ? 'pozdeji' : form.team_mode.value;
       const teamName = form.team_name.value.trim();
       const inviteCode = form.invite_code.value.trim();
-      if (teamMode === 'zalozit' && !teamName) {
-        errors.push('Zadejte název týmu.');
-        setFieldError(form.team_name);
-      }
-      if (teamMode === 'pripojit' && !inviteCode) {
-        errors.push('Zadejte kód týmu.');
-        setFieldError(form.invite_code);
-      }
-
-      if (!form.category.value) {
-        errors.push('Vyberte kategorii účasti.');
-        setFieldError(form.category);
-      }
+      if (teamMode === 'zalozit' && !teamName) FormErrors.field(form.team_name, 'Zadejte název týmu.');
+      if (teamMode === 'pripojit' && !inviteCode) FormErrors.field(form.invite_code, 'Zadejte kód týmu.');
 
       if (!form.gdpr_consent.checked) {
-        errors.push('Musíte souhlasit se zpracováním osobních údajů.');
-        setFieldError(form.gdpr_consent);
+        FormErrors.field(form.gdpr_consent, 'Bez souhlasu se zpracováním osobních údajů se registrovat nelze.');
       }
+
+      if (FormErrors.focusFirst(form)) return;
 
       if (turnstileEnabled && !turnstileToken) {
-        errors.push('Potvrďte prosím, že nejste robot.');
-      }
-
-      if (errors.length > 0) {
-        showErrorList(errors);
+        FormErrors.form(messageEl, 'Potvrďte prosím, že nejste robot.');
         return;
       }
 
@@ -369,7 +322,9 @@
       };
 
       setLoading(true);
-      const { data, error } = await supabaseClient.auth.signUp({
+      let data, error;
+      try {
+        ({ data, error } = await supabaseClient.auth.signUp({
         email,
         password,
         options: {
@@ -383,13 +338,25 @@
           emailRedirectTo: window.location.origin + '/prihlaseni',
           captchaToken: turnstileToken || undefined,
         },
-      });
+        }));
+      } catch (err) {
+        error = err;
+      }
 
       if (error) {
         // Turnstile token je jednorázový, po neúspěšném pokusu je potřeba nový.
         if (turnstileEnabled) { window.turnstile.reset(); turnstileToken = null; }
-        showMessage(translateAuthError(error), 'error');
         setLoading(false);
+        const code = authErrorCode(error);
+        if (['user_already_exists', 'email_exists', 'email_address_invalid'].includes(code)) {
+          FormErrors.field(form.email, translateAuthError(error));
+          FormErrors.focusFirst(form);
+        } else if (code === 'weak_password') {
+          FormErrors.field(form.password, translateAuthError(error));
+          FormErrors.focusFirst(form);
+        } else {
+          FormErrors.form(messageEl, translateAuthError(error));
+        }
         return;
       }
 
@@ -400,17 +367,26 @@
           window.location.href = '/profil';
           return;
         } catch (err) {
-          showMessage(err.message, 'error');
-          setLoading(false);
+          // Účet vznikl, jen se nepovedlo uložit přihlášku (např. plný tým) —
+          // v profilu ji uživatel opraví, rozpracované údaje tam zůstanou.
+          window.location.href = '/profil';
           return;
         }
       }
 
-      showMessage('Účet je založený. Zkontrolujte e-mail a potvrďte registraci kliknutím na odkaz – přihláška na turnaj se pak dokončí automaticky.', 'success');
-      form.reset();
-      if (turnstileEnabled) { window.turnstile.reset(); turnstileToken = null; }
-      setLoading(false);
+      showRegistrationDone(email);
     });
+
+    // Po úspěšné registraci (čeká se na potvrzení e-mailu) formulář nahradí
+    // potvrzení s dalším krokem — místo zelené hlášky nad vyprázdněným
+    // formulářem, kterou by uživatel snadno přehlédl.
+    function showRegistrationDone(email) {
+      const done = document.getElementById('reg-done');
+      document.getElementById('reg-done-email').textContent = email;
+      form.hidden = true;
+      done.hidden = false;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   </script>
 </body>
 </html>

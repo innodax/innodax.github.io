@@ -67,3 +67,10 @@
 .sidebar-card ul { padding-left: 16px; }
 .sidebar-card .highlight { color: var(--white); font-weight: 700; }
 .sidebar-card a { text-decoration: none; }
+
+/* Potvrzení po odeslání registrace (místo formuláře). */
+.reg-done { gap: 12px; align-self: start; }
+.reg-done[hidden] { display: none; }
+.reg-done h2 { font-size: 1.4rem; margin: 0; }
+.reg-done p { font-size: 0.95rem; color: var(--light-gray); line-height: 1.7; margin: 0; }
+.reg-done strong { color: var(--white); word-break: break-all; }

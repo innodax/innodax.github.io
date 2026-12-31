@@ -70,6 +70,7 @@
         <p class="hero-desc">Třídenní turnaj v Jeskyních a dracích doplněný pestrým doprovodným programem – larpy, šerm, lukostřelba, deskovky, nerf a spousta dalšího.</p>
         <div class="hero-info"><ion-icon name="calendar-outline"></ion-icon> 9.–11. 4. 2027 · SVČ Fokus, Nový Jičín</div>
         <div class="hero-actions">
+          <a href="/registrace" class="btn-primary" id="hero-cta">Registrovat se na turnaj <ion-icon name="arrow-forward-outline"></ion-icon></a>
         </div>
       </div>
     </div>
@@ -224,6 +225,18 @@
   <div id="footer-placeholder"></div>
 
   <script src="nav.js"></script>
+  <script>
+    // Přihlášený uživatel se znovu registrovat nepotřebuje — tlačítko v hero
+    // ho místo toho pošle do profilu k jeho přihlášce. Stejný odhad
+    // přihlášení jako v nav.js (session supabase-js v localStorage).
+    try {
+      if (Object.keys(localStorage).some((k) => /^sb-.+-auth-token$/.test(k))) {
+        const cta = document.getElementById('hero-cta');
+        cta.href = '/profil';
+        cta.firstChild.textContent = 'Moje přihláška ';
+      }
+    } catch { /* localStorage nedostupné — necháme odkaz na registraci */ }
+  </script>
   <script src="footer.js"></script>
   <script>
     (function () {

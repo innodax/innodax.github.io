@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zapomenuté heslo – FokusRoll</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="css/prihlaseni.css" />
+</head>
+<body>
+
+  <div id="nav-placeholder"></div>
+
+  <div class="login-wrap">
+    <div class="login-box">
+      <h1>Zapomenuté heslo</h1>
+      <p class="subtitle" id="subtitle">Zadejte e-mail, se kterým jste se registrovali. Pošleme vám odkaz pro nastavení nového hesla.</p>
+
+      <div id="form-message" class="form-message"></div>
+
+      <form class="login-form" id="forgot-form" novalidate>
+        <div class="form-group">
+          <label for="email">E-mail</label>
+          <input type="email" id="email" name="email" placeholder="vas@email.cz" autocomplete="email" required />
+        </div>
+        <button type="submit" class="login-submit" id="submit-btn"><span class="btn-label">Odeslat odkaz pro obnovení</span></button>
+      </form>
+
+      <p class="login-register"><a href="/prihlaseni">← Zpět na přihlášení</a></p>
+    </div>
+  </div>
+
+  <script src="nav.js"></script>
+  <div id="footer-placeholder"></div>
+  <script src="footer.js"></script>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.0/dist/umd/supabase.js"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/registration-flow.js"></script>
+  <script src="js/form-errors.js"></script>
+  <script>
+    const form = document.getElementById('forgot-form');
+    const messageEl = document.getElementById('form-message');
+    const subtitleEl = document.getElementById('subtitle');
+    const submitBtn = document.getElementById('submit-btn');
+
+    // E-mail předvyplněný z přihlašovací stránky (?email=…).
+    const prefill = new URLSearchParams(window.location.search).get('email');
+    if (prefill) form.email.value = prefill;
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      FormErrors.clear(form, messageEl);
+
+      const email = form.email.value.trim();
+      if (!email) {
+        FormErrors.field(form.email, 'Zadejte e-mail.');
+      } else if (!isValidEmail(email)) {
+        FormErrors.field(form.email, 'Zadejte e-mail ve tvaru jmeno@domena.cz.');
+      }
+      if (FormErrors.focusFirst(form)) return;
+
+      FormErrors.busy(submitBtn, true);
+      let error;
+      try {
+        ({ error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+          redirectTo: window.location.origin + '/nove-heslo',
+        }));
+      } catch (err) {
+        error = err;
+      }
+      FormErrors.busy(submitBtn, false);
+
+      if (error) {
+        FormErrors.form(messageEl, translateAuthError(error));
+        return;
+      }
+
+      // Schválně stejná odpověď, ať e-mail existuje nebo ne — přes tenhle
+      // formulář nejde zjistit, které e-maily jsou zaregistrované.
+      form.hidden = true;
+      subtitleEl.textContent = '';
+      FormErrors.success(messageEl, 'Pokud je e-mail zaregistrovaný, poslali jsme na něj odkaz pro obnovení hesla. Zkontrolujte i složku se spamem.');
+    });
+  </script>
+</body>
+</html>

@@ -27,6 +27,8 @@
   outline: none;
 }
 .team-input:focus { border-color: var(--hot-orange); }
+.team-input.input-error { border-color: #ff9a9a; }
+#team-message { margin-top: 14px; }
 
 .team-members-list {
   list-style: none;

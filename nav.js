@@ -22,9 +22,10 @@ function authNavLinks() {
   } catch { /* localStorage nedostupné — ukážeme odkazy pro nepřihlášené */ }
 
   if (!loggedIn) {
+    // Registrace v menu schválně není — vede se na ni z přihlašovací
+    // stránky („Ještě nemáte účet?“) a z patičky.
     return [
-      { href: '/prihlaseni', label: 'Přihlášení' },
-      { href: '/registrace', label: 'Registrace', cta: true },
+      { href: '/prihlaseni', label: 'Přihlášení', cta: true },
     ];
   }
   const links = [];
