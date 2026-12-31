@@ -61,6 +61,8 @@ create table public.profiles (
   -- E-mail samotný (auth.users.email) validuje už Supabase Auth při signUp,
   -- proto tu obdobný check není potřeba.
   phone text not null check (phone ~ '^\+(420|421)[0-9]{9}$'),
+  -- Přezdívka (nepovinná) — vidí ji spoluhráči v soupisce týmu.
+  nickname text check (nickname is null or char_length(btrim(nickname)) between 1 and 40),
   -- Datum souhlasu se zpracováním osobních údajů. Nemá default — musí ho
   -- explicitně nastavit handle_new_user() na základě metadat z signUp(),
   -- jinak založení účtu selže (viz níže). Odškrtnutý checkbox na frontendu
@@ -334,7 +336,7 @@ revoke execute on function public.my_team_id(int) from public, anon;
 grant execute on function public.my_team_id(int) to authenticated;
 
 -- Soupiska vlastního týmu pro profil.html. Spoluhráči o sobě vidí JEN
--- jméno, kategorii a kdo je kapitán — ne telefon, poznámku, stav platby
+-- jméno, přezdívku, kategorii a kdo je kapitán — ne telefon, poznámku, stav platby
 -- apod. Proto to nejde přes RLS politiky na profiles/tournament_registrations:
 -- ty omezují jen řádky, ne sloupce, a spoluhráč by si přímým dotazem
 -- přes API přečetl celý řádek.
@@ -343,6 +345,7 @@ returns table (
   profile_id uuid,
   first_name text,
   last_name text,
+  nickname text,
   category text,
   is_captain boolean
 )
@@ -350,7 +353,7 @@ language sql
 security definer set search_path = public
 stable
 as $$
-  select p.id, p.first_name, p.last_name, r.category, (t.created_by = p.id)
+  select p.id, p.first_name, p.last_name, p.nickname, r.category, (t.created_by = p.id)
   from public.tournament_registrations r
   join public.profiles p on p.id = r.profile_id
   join public.teams t on t.id = r.team_id
@@ -509,14 +512,80 @@ create trigger after_registration_team_leave
   after update of team_id or delete on public.tournament_registrations
   for each row execute procedure public.delete_empty_team();
 
+-- Ověření současného hesla (změna hesla a smazání účtu v profilu). Nepovedené
+-- pokusy se počítají: po 5 špatných heslech za 15 minut se další odmítají.
+create table public.password_check_failures (
+  profile_id uuid not null references auth.users(id) on delete cascade,
+  failed_at timestamptz not null default now()
+);
+create index password_check_failures_profile_idx
+  on public.password_check_failures (profile_id, failed_at);
+-- Jen pro funkce níže (security definer) — přes API ani číst, ani zapisovat.
+alter table public.password_check_failures enable row level security;
+revoke all on public.password_check_failures from public, anon, authenticated;
+
+-- Vnitřní kontrola hesla. Při špatném hesle NEvyhazuje výjimku, ale vrací
+-- false — výjimka by vrátila zpět i zápis nepovedeného pokusu.
+create function public.check_my_password(p_password text)
+returns boolean
+language plpgsql
+security definer set search_path = public, extensions
+as $$
+declare
+  v_hash text;
+  v_ok boolean;
+begin
+  if auth.uid() is null then
+    raise exception 'Nejste přihlášeni.';
+  end if;
+
+  if (
+    select count(*) from public.password_check_failures
+    where profile_id = auth.uid() and failed_at > now() - interval '15 minutes'
+  ) >= 5 then
+    raise exception 'Příliš mnoho nepovedených pokusů. Zkuste to prosím znovu za 15 minut.'
+      using hint = 'current_password';
+  end if;
+
+  select encrypted_password into v_hash from auth.users where id = auth.uid();
+  v_ok := coalesce(v_hash, '') <> '' and coalesce(p_password, '') <> ''
+    and v_hash = extensions.crypt(p_password, v_hash);
+
+  if v_ok then
+    delete from public.password_check_failures where profile_id = auth.uid();
+  else
+    insert into public.password_check_failures (profile_id) values (auth.uid());
+    delete from public.password_check_failures
+    where profile_id = auth.uid() and failed_at < now() - interval '1 day';
+  end if;
+  return v_ok;
+end;
+$$;
+
+revoke execute on function public.check_my_password(text) from public, anon, authenticated;
+
+-- Pro web: ověření hesla před změnou hesla.
+create function public.verify_my_password(p_password text)
+returns boolean
+language sql
+security definer set search_path = public
+as $$
+  select public.check_my_password(p_password);
+$$;
+
+revoke execute on function public.verify_my_password(text) from public, anon;
+grant execute on function public.verify_my_password(text) to authenticated;
+
 -- Smazání vlastního účtu (právo na výmaz podle GDPR). Smaže auth.users,
 -- odkud se kaskádou smaže profil, přihlášky i přihlášky na aktivity.
 -- Kapitán týmu s dalšími členy v aktuálním ročníku musí nejdřív předat
 -- kapitánství. Týmy z minulých ročníků, které uživatel vede, se smažou
 -- předem explicitně (jejich členům se jen vynuluje team_id) — jinak by
 -- záleželo na pořadí kaskád a guard_captain_leaving by smazání zablokoval.
-create function public.delete_my_account(p_event_year int)
-returns void
+-- Smazání účtu s heslem. Vrací false při špatném hesle (nic se nesmaže),
+-- true po smazání. Kapitána týmu s dalšími členy odmítne výjimkou.
+create function public.delete_my_account(p_event_year int, p_password text)
+returns boolean
 language plpgsql
 security definer set search_path = public
 as $$
@@ -528,6 +597,10 @@ begin
   -- Bez téhle kontroly by kapitán poslal jiný ročník a obešel podmínku níže.
   if p_event_year is distinct from public.current_event_year() then
     raise exception 'Neplatný ročník.';
+  end if;
+
+  if not public.check_my_password(p_password) then
+    return false;
   end if;
 
   if exists (
@@ -543,11 +616,12 @@ begin
 
   delete from public.teams where created_by = auth.uid();
   delete from auth.users where id = auth.uid();
+  return true;
 end;
 $$;
 
-revoke execute on function public.delete_my_account(int) from public, anon;
-grant execute on function public.delete_my_account(int) to authenticated;
+revoke execute on function public.delete_my_account(int, text) from public, anon;
+grant execute on function public.delete_my_account(int, text) to authenticated;
 
 -- Hlídání kapacity doprovodného programu: při pokusu o přihlášku zamkne
 -- řádek aktivity (FOR UPDATE), spočítá aktuální obsazenost a odmítne, pokud
@@ -744,7 +818,7 @@ create policy "profiles: uživatel upravuje jen sebe"
 -- Profil zakládá jen trigger handle_new_user() (insert politika proto není)
 -- a uživatel smí měnit jen kontaktní údaje — ne např. consent_at.
 revoke update on public.profiles from anon, authenticated;
-grant update (first_name, last_name, phone) on public.profiles to authenticated;
+grant update (first_name, last_name, phone, nickname) on public.profiles to authenticated;
 
 -- teams
 create policy "teams: vidím jen svůj vlastní tým"
@@ -810,7 +884,7 @@ create policy "signups: uživatel se může jen sám odhlásit"
 -- jen přes SECURITY DEFINER funkce.
 
 grant select on public.profiles to authenticated;
--- update (first_name, last_name, phone) je povolený výše u politik profiles
+-- update (first_name, last_name, phone, nickname) je povolený výše u politik profiles
 
 -- Bez invite_code: kód týmu vydává jen my_team_invite_code() kapitánovi.
 grant select (id, name, created_by, event_year, created_at) on public.teams to authenticated;

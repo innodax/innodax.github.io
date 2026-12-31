@@ -136,7 +136,7 @@ function hasLocalSession() {
 function clearLocalSession() {
   const key = supabaseClient.auth.storageKey;
   try {
-    [key, key + '-user', key + '-code-verifier', ORGANIZER_FLAG_KEY].forEach((k) => localStorage.removeItem(k));
+    [key, key + '-user', key + '-code-verifier', ORGANIZER_FLAG_KEY, DISPLAY_NAME_KEY].forEach((k) => localStorage.removeItem(k));
   } catch { /* localStorage nedostupné */ }
 }
 
@@ -242,6 +242,16 @@ async function requireSession() {
 // Je to JEN nápověda, jestli ukázat odkaz — o skutečném přístupu k datům
 // rozhoduje vždy databáze (is_organizer() uvnitř organizer_* funkcí).
 const ORGANIZER_FLAG_KEY = 'fr_is_organizer';
+// Jméno do menu v horní liště (nav.js nemá Supabase klienta, čte jen tohle).
+// Ukládá ho /profil po načtení profilu, maže se s odhlášením.
+const DISPLAY_NAME_KEY = 'fr_display_name';
+
+function rememberDisplayName(name) {
+  try {
+    if (name) localStorage.setItem(DISPLAY_NAME_KEY, name);
+    else localStorage.removeItem(DISPLAY_NAME_KEY);
+  } catch { /* localStorage nedostupné — menu ukáže „Můj profil“ */ }
+}
 
 //
 // Vrací true/false, nebo null, když se to nepodařilo zjistit (výpadek sítě):
@@ -272,7 +282,10 @@ async function refreshOrganizerFlag() {
 // (klíč sb-<projekt>-auth-token). Token na serveru pak sám vyprší.
 async function signOutAndClear() {
   signingOut = true;
-  try { localStorage.removeItem(ORGANIZER_FLAG_KEY); } catch { /* viz výše */ }
+  try {
+    localStorage.removeItem(ORGANIZER_FLAG_KEY);
+    localStorage.removeItem(DISPLAY_NAME_KEY);
+  } catch { /* viz výše */ }
   let error;
   try {
     ({ error } = await supabaseClient.auth.signOut());

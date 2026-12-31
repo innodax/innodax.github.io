@@ -22,7 +22,7 @@ const PENDING_REGISTRATION_META_KEY = 'pending_registration';
 // a maxlength ve formulářích (registrace.html, profil.html). Bez kontroly
 // na frontendu by databáze vrátila jen obecnou chybu, u týmu a poznámky
 // navíc až po potvrzení e-mailu.
-const FIELD_LIMITS = { name: 100, teamName: 60, note: 2000 };
+const FIELD_LIMITS = { name: 100, nickname: 40, teamName: 60, note: 2000 };
 
 function getPendingRegistration(user) {
   const pending = user?.user_metadata?.[PENDING_REGISTRATION_META_KEY];
@@ -104,7 +104,8 @@ function registrationErrorField(err, teamMode) {
   return null;
 }
 
-// ─── Sekce Tým ve formuláři (registrace.html, profil.html) ───
+// ─── Sekce Tým ve formuláři registrace (registrace.html) ───
+// (Profil má tým ve vlastní záložce, viz js/pages/profil.js.)
 //
 // Tým dává smysl jen pro účastníky celého turnajového víkendu — u sobotního
 // programu se sekce schová a volba týmu se vrátí na výchozí. Volba týmu pak

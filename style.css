@@ -218,6 +218,57 @@ body {
 .nav-cta { background: var(--black); color: var(--white); }
 .nav-cta:hover { opacity: 0.85; }
 
+/* Menu u jména přihlášeného uživatele (nav.js, setupUserMenu). */
+.nav-user { position: relative; }
+.nav-user-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  cursor: pointer;
+  font-family: 'Inter', sans-serif;
+  line-height: inherit;
+}
+.nav-user-btn ion-icon { font-size: 1rem; flex-shrink: 0; }
+.nav-user-name { max-width: 14em; overflow: hidden; text-overflow: ellipsis; }
+.nav-user-chevron { transition: transform 0.15s; }
+.nav-user.open .nav-user-chevron { transform: rotate(180deg); }
+.nav-user-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 240px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: var(--dark-gray);
+  border: 1px solid var(--evil-gray);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+  z-index: 110;
+}
+.nav-user-menu a,
+.nav-user-logout {
+  display: block;
+  width: 100%;
+  padding: 9px 12px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--white);
+  font-family: 'Inter', sans-serif;
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.nav-user-menu a:hover,
+.nav-user-logout:hover { background: rgba(255,255,255,0.07); color: var(--hot-orange); }
+.nav-user-sep { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--evil-gray); }
+.nav-user-logout { color: var(--error-red); }
+.nav-user-logout:hover { color: var(--error-red); }
+
 .nav-burger {
   display: none;
   flex-direction: column;
@@ -282,6 +333,31 @@ body {
 }
 .drawer-auth .drawer-cta { background: var(--black); color: var(--white); }
 .drawer-auth .drawer-login { border: 2px solid var(--black); }
+.drawer-auth .drawer-cta span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drawer-profile-links {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.drawer-auth .drawer-profile-links a {
+  padding: 10px 8px;
+  font-size: 0.9rem;
+  border-radius: 8px;
+  background: rgba(0,0,0,0.08);
+}
+.drawer-logout {
+  background: none;
+  font-family: 'Inter', sans-serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+  padding: 14px 20px;
+  border-radius: 10px;
+  color: var(--black);
+  cursor: pointer;
+}
 .nav-drawer > a {
   display: block;
   padding: 16px 20px;

@@ -239,7 +239,7 @@
     // k jeho přihlášce (isLikelyLoggedIn z nav.js).
     if (isLikelyLoggedIn()) {
       document.querySelectorAll('#hero-cta, #banner-cta').forEach((cta) => {
-        cta.href = '/profil';
+        cta.href = '/profil#prihlaska';
         cta.firstChild.textContent = 'Moje přihláška ';
       });
     }

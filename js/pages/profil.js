@@ -1,32 +1,89 @@
 // /profil
-const headingEl = document.getElementById('profile-heading');
 const subEl = document.getElementById('profile-sub');
 const contentEl = document.getElementById('profile-content');
-const teamCard = document.getElementById('team-card');
-const teamInfo = document.getElementById('team-info');
 const form = document.getElementById('reg-form');
-// Nahoře: problém s dokončením přihlášky z registrace (hned po načtení).
-// U tlačítka Uložit: výsledek uložení / zrušení přihlášky.
+// Nahoře v přihlášce: problém s dokončením přihlášky z registrace (hned po
+// načtení). U tlačítka Uložit: výsledek uložení / zrušení přihlášky.
 const topMessageEl = document.getElementById('form-message');
 const regMessageEl = document.getElementById('reg-message');
 const teamMessageEl = document.getElementById('team-message');
 const submitBtn = document.getElementById('submit-btn');
-const paymentStatusEl = document.getElementById('payment-status');
 const loadErrorEl = document.getElementById('load-error');
 
-// Oranžový rámeček vyplněných polí napříč všemi formuláři na stránce
-// (přihláška i nastavení účtu).
-const syncFilledFields = setupFilledState(document);
-setupPhoneInput(document.getElementById('profile-phone-number'), document.getElementById('profile-phone-prefix'));
+const teamCard = document.getElementById('team-card');
+const teamInfo = document.getElementById('team-info');
+const createTeamForm = document.getElementById('create-team-form');
+const createTeamInput = document.getElementById('create-team-name');
+const joinTeamForm = document.getElementById('join-team-form');
+const joinTeamInput = document.getElementById('join-team-code');
+const leaveTeamBtn = document.getElementById('leave-team-btn');
 
-const teamModeSection = document.getElementById('team-mode-section');
-const updateTeamSection = setupTeamSection(form, teamModeSection, 'sam');
+// Oranžový rámeček vyplněných polí (setupFilledState) tu záměrně není —
+// v profilu je vyplněné skoro všechno a rámečky jen rušily.
+setupPhoneInput(document.getElementById('profile-phone-number'), document.getElementById('profile-phone-prefix'));
 
 let currentUser = null;
 let currentTeamId = null;
 let currentTeamName = '';
 let currentTeamSize = 0;
 let accountFieldsFilled = false;
+// Přihláška tak, jak je uložená v DB (ne jak je rozepsaná ve formuláři).
+// Akce v záložce Tým ji posílají beze změny — jinak by založení týmu
+// tiše uložilo i neuložené úpravy přihlášky (nebo je naopak zahodilo).
+let savedRegistration = null;
+
+// ─── Záložky ───
+// Každá záložka má adresu /profil#<název>. Panely nemají id shodné s kotvou,
+// takže prohlížeč při změně kotvy nikam neskáče; přepnutí řeší showTab().
+// Neznámou kotvu (#obsah ze „Přeskočit na obsah“, tokeny ze Supabase odkazů)
+// záložky ignorují.
+const TABS = ['udaje', 'prihlaska', 'tym', 'program', 'platba'];
+// Starší adresy záložek, které se sloučily do jiné (Účet → Údaje).
+const TAB_ALIASES = { ucet: 'udaje' };
+const DEFAULT_TAB = 'udaje';
+const tabsEl = document.getElementById('profil-tabs');
+
+function tabFromHash() {
+  const hash = window.location.hash.slice(1);
+  const name = TAB_ALIASES[hash] || hash;
+  return TABS.includes(name) ? name : null;
+}
+
+// focus: po výběru záložky uživatelem přesunout focus na nadpis panelu
+// (čtečka oznámí, kde je); při načtení stránky ne.
+function showTab(name, { focus = false } = {}) {
+  let panel = null;
+  document.querySelectorAll('[data-panel]').forEach((p) => {
+    p.hidden = p.dataset.panel !== name;
+    if (!p.hidden) panel = p;
+  });
+  document.querySelectorAll('[data-tab]').forEach((a) => {
+    if (a.dataset.tab === name) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
+  if (focus && panel && !contentEl.hidden) {
+    // Lišta odjetá mimo obrazovku (výběr z menu v horní liště po
+    // odscrollování) — vrátit se k ní.
+    const top = tabsEl.getBoundingClientRect().top;
+    if (top < 0 || top > window.innerHeight) tabsEl.scrollIntoView({ block: 'start' });
+    panel.querySelector('.profil-panel-title').focus({ preventScroll: true });
+  }
+}
+
+// Přepnutí z kódu (např. chyba v přihlášce): změní i adresu, bez nového
+// záznamu v historii.
+function openTab(name) {
+  history.replaceState(null, '', window.location.pathname + window.location.search + '#' + name);
+  showTab(name);
+}
+
+window.addEventListener('hashchange', () => {
+  const name = tabFromHash();
+  if (name) showTab(name, { focus: true });
+});
+showTab(tabFromHash() || DEFAULT_TAB);
+
+// ─── Tým ───
 
 function memberActionButton(text, className, onClick) {
   const btn = document.createElement('button');
@@ -38,7 +95,7 @@ function memberActionButton(text, className, onClick) {
 }
 
 // Soupiska jde přes DB funkci my_team_members() — vrací o spoluhráčích
-// jen jméno, kategorii a kdo je kapitán (žádný telefon ani poznámku).
+// jen jméno, přezdívku, kategorii a kdo je kapitán (žádný telefon ani poznámku).
 async function loadTeamMembers(isCaptain) {
   const { data, error } = await supabaseClient.rpc('my_team_members', { p_event_year: EVENT_YEAR });
 
@@ -47,6 +104,9 @@ async function loadTeamMembers(isCaptain) {
 
   if (error) {
     document.getElementById('team-size-info').textContent = '';
+    document.getElementById('captain-leave-hint').hidden = true;
+    // Velikost týmu neznáme — Opustit tým nechat dostupné, DB případně odmítne.
+    currentTeamSize = 0;
     FormErrors.form(teamMessageEl, 'Soupisku týmu se nepodařilo načíst. ' + translateDbError(error));
     return;
   }
@@ -61,7 +121,9 @@ async function loadTeamMembers(isCaptain) {
 
   data.forEach((row) => {
     const li = document.createElement('li');
-    const name = row.first_name + ' ' + row.last_name;
+    // „Přezdívka (Jméno Příjmení)“, bez přezdívky jen jméno.
+    const fullName = row.first_name + ' ' + row.last_name;
+    const name = row.nickname ? row.nickname + ' (' + fullName + ')' : fullName;
     const label = CATEGORY_LABELS[row.category] || '';
     const nameSpan = document.createElement('span');
     nameSpan.textContent = name
@@ -110,22 +172,134 @@ async function loadTeamMembers(isCaptain) {
   });
 }
 
+// Záložka Tým podle stavu přihlášky: bez přihlášky / sobota / víkend bez
+// týmu (založit, připojit se) / v týmu (soupiska, správa, odchod).
+async function renderTeam(registration) {
+  let state = 'member';
+  if (!registration) state = 'none';
+  else if (registration.category !== 'weekend') state = 'saturday';
+  else if (!registration.teams) state = 'free';
+
+  document.getElementById('team-no-registration').hidden = state !== 'none';
+  document.getElementById('team-saturday').hidden = state !== 'saturday';
+  document.getElementById('team-free').hidden = state !== 'free';
+  teamCard.hidden = state !== 'member';
+  if (state !== 'member') return;
+
+  const isCaptain = registration.teams.created_by === currentUser.id;
+
+  // Název týmu si zadává uživatel sám — nikdy ho nevkládat přes
+  // innerHTML (stored XSS), jen jako textContent uzlů.
+  teamInfo.textContent = '';
+  teamInfo.appendChild(document.createTextNode('Tým: '));
+  const teamNameEl = document.createElement('strong');
+  teamNameEl.style.color = 'var(--white)';
+  teamNameEl.textContent = registration.teams.name;
+  teamInfo.appendChild(teamNameEl);
+  if (isCaptain) {
+    // Kód týmu databáze vydá jen kapitánovi (my_team_invite_code),
+    // členové ho ze serveru vůbec nedostanou.
+    const { data: inviteCode, error: codeError } = await supabaseClient.rpc('my_team_invite_code', { p_event_year: EVENT_YEAR });
+    teamInfo.appendChild(document.createElement('br'));
+    teamInfo.appendChild(document.createTextNode('Kód týmu pro připojení dalších členů: '));
+    const codeEl = document.createElement('strong');
+    if (codeError || !inviteCode) {
+      if (codeError) translateDbError(codeError);
+      codeEl.textContent = 'nepodařilo se načíst, obnovte stránku';
+    } else {
+      codeEl.style.color = 'var(--hot-orange)';
+      codeEl.textContent = inviteCode;
+    }
+    teamInfo.appendChild(codeEl);
+  }
+
+  document.getElementById('team-rename-wrap').hidden = !isCaptain;
+  document.getElementById('team-rename-input').value = registration.teams.name;
+
+  await loadTeamMembers(isCaptain);
+  // Kapitán s dalšími členy odejít nemůže (vysvětluje captain-leave-hint).
+  leaveTeamBtn.hidden = isCaptain && currentTeamSize > 1;
+}
+
+// Změna týmu přes stejnou DB funkci jako uložení přihlášky — ostatní údaje
+// se pošlou tak, jak jsou uložené (savedRegistration), ne z formuláře.
+async function saveTeamChoice(teamMode, { teamName = '', inviteCode = '' } = {}) {
+  const r = savedRegistration;
+  await completeTournamentRegistration({
+    category: r.category,
+    experience: r.experience || '',
+    interestedInFood: !!r.interested_in_food,
+    interestedInSleepover: !!r.interested_in_sleepover,
+    note: r.note || '',
+    teamMode,
+    teamName,
+    inviteCode,
+  });
+}
+
+// ─── Platba ───
+// Ceny podle info.html (sekce Cena) — při změně upravit obojí.
+const PRICES = { weekend: 700, saturday: 200, food: 300 };
+
+function renderPayment(registration) {
+  const statusEl = document.getElementById('payment-status');
+  const breakdownEl = document.getElementById('payment-breakdown');
+  const noteEl = document.getElementById('payment-note');
+  breakdownEl.textContent = '';
+  if (!registration) {
+    statusEl.textContent = 'Zatím nemáte vyplněnou přihlášku na turnaj.';
+    breakdownEl.hidden = true;
+    noteEl.hidden = true;
+    return;
+  }
+  const paid = registration.payment_status === 'paid';
+  statusEl.textContent = paid ? 'Stav: zaplaceno' : 'Stav: nezaplaceno';
+
+  const rows = [];
+  if (PRICES[registration.category] !== undefined) {
+    rows.push([registration.category === 'weekend' ? 'Turnajový víkend' : 'Sobotní program', PRICES[registration.category]]);
+  }
+  if (registration.interested_in_food) rows.push(['Strava', PRICES.food]);
+  const total = rows.reduce((sum, row) => sum + row[1], 0);
+  rows.push(['Celkem', total]);
+  rows.forEach(([label, price], i) => {
+    const dt = document.createElement('dt');
+    const dd = document.createElement('dd');
+    dt.textContent = label;
+    dd.textContent = price + ' Kč';
+    if (i === rows.length - 1) {
+      dt.className = 'payment-total';
+      dd.className = 'payment-total';
+    }
+    breakdownEl.append(dt, dd);
+  });
+  breakdownEl.hidden = false;
+  noteEl.hidden = paid;
+}
+
+// ─── Načtení profilu ───
+
+function showDisplayName(firstName) {
+  rememberDisplayName(firstName);
+  updateNavDisplayName(firstName);
+}
+
+// Rozpracovaná přihláška z registrace, jejíž odeslání selhalo: údaje do
+// formuláře přihlášky, tým do formulářů v záložce Tým (připojit se nebo
+// tým založit půjde až s uloženou přihláškou).
 function applyPendingFields(pending) {
   form.category.value = pending.category || '';
   form.experience.value = pending.experience || '';
   form.interested_in_food.checked = !!pending.interestedInFood;
   form.interested_in_sleepover.checked = !!pending.interestedInSleepover;
   form.note.value = pending.note || '';
-  form.team_mode.value = pending.teamMode || 'sam';
-  form.team_name.value = pending.teamName || '';
-  form.invite_code.value = pending.inviteCode || '';
-  updateTeamSection();
-  syncFilledFields();
+  if (pending.teamMode === 'zalozit') createTeamInput.value = pending.teamName || '';
+  if (pending.teamMode === 'pripojit') joinTeamInput.value = pending.inviteCode || '';
 }
 
 // Načtení se nepovedlo (výpadek sítě, Supabase…). Formulář se NESMÍ ukázat
 // prázdný: vypadal by jako „zatím bez přihlášky“ a jeho uložení by přepsalo
-// skutečnou přihlášku (poznámku, tým — tým o jednom členovi by se smazal).
+// skutečnou přihlášku.
 function showLoadError(error) {
   console.error(error);
   // Přihlášení skončilo dřív, než se stránka načetla — formulář ještě nikdo
@@ -139,7 +313,7 @@ function showLoadError(error) {
     return false;
   }
   contentEl.hidden = true;
-  subEl.textContent = '';
+  subEl.hidden = true;
   FormErrors.form(loadErrorEl, 'Profil se nepodařilo načíst. Zkontrolujte připojení k internetu a zkuste to znovu.', {
     label: 'Zkusit znovu',
     onClick: async (btn) => {
@@ -151,23 +325,24 @@ function showLoadError(error) {
   return false;
 }
 
-// Vrací false, když se data nepodařilo načíst (formulář pak zůstane skrytý).
-// keepForm: po akci v týmu (přejmenování, odebrání, předání kapitánství)
-// překreslit jen kartu týmu — přihláška se nezměnila a rozepsané, ještě
-// neuložené údaje ve formuláři (poznámka, strava…) nesmí zmizet.
+// Vrací false, když se data nepodařilo načíst (obsah pak zůstane skrytý).
+// keepForm: po akci v týmu překreslit jen tým a platbu — přihláška se
+// nezměnila a rozepsané, ještě neuložené údaje ve formuláři přihlášky
+// (poznámka, strava…) nesmí zmizet.
 async function loadAndRender({ keepForm = false } = {}) {
   const { data: profile, error: profileError } = await supabaseClient
     .from('profiles')
-    .select('first_name, last_name, phone')
+    .select('first_name, last_name, nickname, phone')
     .eq('id', currentUser.id)
     .single();
   if (profileError) return showLoadError(profileError);
 
-  if (profile) headingEl.textContent = 'Ahoj, ' + profile.first_name + '!';
-  // Telefon a e-mail v Nastavení účtu jen při prvním načtení — pozdější
-  // obnovení (po uložení přihlášky, akci v týmu…) by přepsalo, co má
-  // uživatel v těch polích rozepsané a ještě neuložené.
+  if (profile) showDisplayName(profile.first_name);
+  // Jméno, telefon a e-mail jen při prvním načtení — pozdější obnovení
+  // (po uložení přihlášky, akci v týmu…) by přepsalo, co má uživatel
+  // v těch polích rozepsané a ještě neuložené.
   if (profile && !accountFieldsFilled) {
+    document.getElementById('profile-nickname').value = profile.nickname || '';
     document.getElementById('profile-firstname').value = profile.first_name || '';
     document.getElementById('profile-lastname').value = profile.last_name || '';
     const knownPrefixes = ['+420', '+421'];
@@ -176,10 +351,11 @@ async function loadAndRender({ keepForm = false } = {}) {
       document.getElementById('profile-phone-prefix').value = matchedPrefix;
       document.getElementById('profile-phone-number').value = profile.phone.slice(matchedPrefix.length);
     }
-    document.getElementById('new-email').value = currentUser.email;
+    document.getElementById('profile-email').value = currentUser.email;
+    document.getElementById('password-username').value = currentUser.email;
     accountFieldsFilled = true;
   }
-  subEl.textContent = currentUser.email;
+  subEl.hidden = true; // „Načítám údaje…“
 
   const { data: registration, error: registrationError } = await supabaseClient
     .from('tournament_registrations')
@@ -189,126 +365,44 @@ async function loadAndRender({ keepForm = false } = {}) {
     .maybeSingle();
   if (registrationError) return showLoadError(registrationError);
 
+  savedRegistration = registration;
   currentTeamId = registration ? registration.team_id : null;
   currentTeamName = registration?.teams?.name || '';
-  const keepOption = document.getElementById('keep-team-option');
+  if (!registration) currentTeamSize = 0;
 
-  if (registration) {
-    if (!keepForm) {
-      form.category.value = registration.category || '';
-      form.experience.value = registration.experience || '';
-      form.interested_in_food.checked = !!registration.interested_in_food;
-      form.interested_in_sleepover.checked = !!registration.interested_in_sleepover;
-      form.note.value = registration.note || '';
-    }
-    paymentStatusEl.textContent = registration.payment_status === 'paid' ? 'Zaplaceno' : 'Nezaplaceno (platba na místě v hotovosti)';
-
-    if (registration.teams) {
-      keepOption.hidden = false;
-      if (!keepForm) form.team_mode.value = 'ponechat';
-      teamCard.hidden = false;
-      const isCaptain = registration.teams.created_by === currentUser.id;
-
-      // Název týmu si zadává uživatel sám — nikdy ho nevkládat přes
-      // innerHTML (stored XSS), jen jako textContent uzlů.
-      teamInfo.textContent = '';
-      teamInfo.appendChild(document.createTextNode('Tým: '));
-      const teamNameEl = document.createElement('strong');
-      teamNameEl.style.color = 'var(--white)';
-      teamNameEl.textContent = registration.teams.name;
-      teamInfo.appendChild(teamNameEl);
-      if (isCaptain) {
-        // Kód týmu databáze vydá jen kapitánovi (my_team_invite_code),
-        // členové ho ze serveru vůbec nedostanou.
-        const { data: inviteCode, error: codeError } = await supabaseClient.rpc('my_team_invite_code', { p_event_year: EVENT_YEAR });
-        teamInfo.appendChild(document.createElement('br'));
-        teamInfo.appendChild(document.createTextNode('Kód týmu pro připojení dalších členů: '));
-        const codeEl = document.createElement('strong');
-        if (codeError || !inviteCode) {
-          if (codeError) translateDbError(codeError);
-          codeEl.textContent = 'nepodařilo se načíst, obnovte stránku';
-        } else {
-          codeEl.style.color = 'var(--hot-orange)';
-          codeEl.textContent = inviteCode;
-        }
-        teamInfo.appendChild(codeEl);
-      }
-
-      document.getElementById('team-rename-wrap').hidden = !isCaptain;
-      document.getElementById('team-rename-input').value = registration.teams.name;
-
-      await loadTeamMembers(isCaptain);
-    } else {
-      keepOption.hidden = true;
-      form.team_mode.value = 'sam';
-      teamCard.hidden = true;
-    }
-  } else {
-    // Žádná přihláška (třeba právě zrušená): formulář vyprázdnit a kartu
-    // týmu schovat — tým mohl zaniknout a jeho kód už neplatí.
-    keepOption.hidden = true;
-    teamCard.hidden = true;
+  if (registration && !keepForm) {
+    form.category.value = registration.category || '';
+    form.experience.value = registration.experience || '';
+    form.interested_in_food.checked = !!registration.interested_in_food;
+    form.interested_in_sleepover.checked = !!registration.interested_in_sleepover;
+    form.note.value = registration.note || '';
+  } else if (!registration) {
+    // Žádná přihláška (třeba právě zrušená): formulář vyprázdnit.
     form.category.value = '';
     form.experience.value = '';
     form.note.value = '';
-    form.team_mode.value = 'sam';
-    form.team_name.value = '';
-    form.invite_code.value = '';
     form.interested_in_food.checked = false;
     form.interested_in_sleepover.checked = false;
-    paymentStatusEl.textContent = 'Zatím nemáte vyplněnou přihlášku na turnaj.';
   }
 
-  // Hodnoty výše se nastavily přímo přes .value, což nevyvolá 'input'/
-  // 'change' — sekce Tým ani oranžový rámeček by se jinak neaktualizovaly.
-  updateTeamSection();
-  syncFilledFields();
+  renderPayment(registration);
+  await renderTeam(registration);
+
   document.getElementById('cancel-registration-btn').hidden = !registration;
   FormErrors.clear(form, loadErrorEl);
   contentEl.hidden = false;
   return true;
 }
 
-// ─── Výsledek změny e-mailu ───
-// Odkazy z potvrzovacích e-mailů (viz emailForm níže) vedou sem. Supabase
-// přidá do adresy výsledek: #message=… (první ze dvou odkazů potvrzen),
-// #access_token=…&type=email_change (změna hotová) nebo #error=…. Adresu si
-// bereme z doby načtení (INITIAL_URL_HASH), klient ji po zpracování smaže.
-// Výsledek se uloží i do sessionStorage, kdyby odkaz otevřel nepřihlášený
-// prohlížeč — ukáže se po přihlášení.
-const EMAIL_CHANGE_RESULT_KEY = 'fr_email_change_result';
-
-function readEmailChangeResult() {
-  const params = new URLSearchParams(INITIAL_URL_HASH.slice(1));
-  let result = null;
-  if (params.get('error')) {
-    result = { ok: false, text: 'Odkaz pro změnu e-mailu je neplatný nebo vypršel. Pokud se adresa nezměnila, zadejte ji prosím znovu.' };
-  } else if (params.get('type') === 'email_change') {
-    result = { ok: true, text: 'E-mailová adresa byla změněna.' };
-  } else if (params.get('message')) {
-    result = { ok: true, text: 'Odkaz je potvrzený. Změnu ještě dokončete odkazem z e-mailu, který přišel na druhou adresu.' };
-  }
-  if (!result) return;
-  history.replaceState(null, '', window.location.pathname + window.location.search);
-  try { sessionStorage.setItem(EMAIL_CHANGE_RESULT_KEY, JSON.stringify(result)); } catch { /* soukromý režim */ }
-}
-
-function showEmailChangeResult() {
-  let result = null;
-  try {
-    result = JSON.parse(sessionStorage.getItem(EMAIL_CHANGE_RESULT_KEY));
-    sessionStorage.removeItem(EMAIL_CHANGE_RESULT_KEY);
-  } catch { /* soukromý režim */ }
-  if (!result) return;
-  const messageEl = document.getElementById('email-message');
-  if (result.ok) FormErrors.success(messageEl, result.text);
-  else FormErrors.form(messageEl, result.text);
-  messageEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
-}
-
-readEmailChangeResult();
-
 (async () => {
+  // „Odhlásit se“ z menu na stránkách bez Supabase klienta vede sem
+  // (nav.js, navLogout).
+  if (INITIAL_URL_HASH === '#odhlasit') {
+    await signOutAndClear();
+    window.location.replace('/');
+    return;
+  }
+
   const session = await requireSession();
   if (!session) return;
   currentUser = session.user;
@@ -332,54 +426,37 @@ readEmailChangeResult();
       // Necháváme v metadatech účtu, ať to nezmizí beze stopy — načteme
       // aktuální (prázdný) stav a pak formulář přepíšeme rozpracovanými
       // údaji, ať je uživatel může rovnou opravit a znovu odeslat.
-      await loadAndRender();
-      applyPendingFields(pending);
-      FormErrors.form(topMessageEl, 'Dokončení přihlášky z registrace se nepovedlo: ' + err.message + ' Opravte prosím údaje níže a uložte znovu.');
-      if (registrationErrorField(err, pending.teamMode) === 'invite_code') {
-        FormErrors.field(form.invite_code, err.message);
+      if (await loadAndRender()) {
+        applyPendingFields(pending);
+        openTab('prihlaska');
+        const teamHint = ['zalozit', 'pripojit'].includes(pending.teamMode)
+          ? ' Tým pak založíte nebo se k němu připojíte v záložce Tým.'
+          : '';
+        FormErrors.form(topMessageEl, 'Dokončení přihlášky z registrace se nepovedlo: ' + err.message + ' Zkontrolujte prosím údaje níže a přihlášku uložte.' + teamHint);
       }
     }
   } else {
     await loadAndRender();
   }
-  if (!contentEl.hidden) showEmailChangeResult();
 })();
 
-// Chyba při uložení přihlášky: chyby kódu týmu (neplatný kód, plný tým)
-// patří k poli s kódem, ostatní (např. kapitán nemůže odejít) do boxu
-// u tlačítka. DB hlášky z raise exception jsou česky, viz translateDbError().
-function showRegistrationError(err, teamMode) {
-  const field = registrationErrorField(err, teamMode);
-  if (field && form[field]) {
-    FormErrors.field(form[field], err.message);
-    FormErrors.focusFirst(form);
-  } else {
-    FormErrors.form(regMessageEl, err.message);
-  }
-}
+// ─── Přihláška ───
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
   FormErrors.clear(form, regMessageEl);
   FormErrors.clear(form, topMessageEl);
 
-  // Bez zobrazené sekce Tým (mimo turnajový víkend) se ukládá vždy bez týmu.
-  const teamMode = teamModeSection.hidden ? 'sam' : form.team_mode.value;
-  const teamName = form.team_name.value.trim();
-  const inviteCode = form.invite_code.value.trim();
-  if (teamMode === 'zalozit' && !teamName) FormErrors.field(form.team_name, 'Zadejte název týmu.');
-  else if (teamMode === 'zalozit') validateMaxLength(form.team_name, FIELD_LIMITS.teamName, 'Název týmu');
   validateMaxLength(form.note, FIELD_LIMITS.note, 'Poznámka');
-  if (teamMode === 'pripojit' && !inviteCode) FormErrors.field(form.invite_code, 'Zadejte kód týmu.');
   if (!form.category.value) FormErrors.field(form.category, 'Vyberte kategorii účasti.');
   if (FormErrors.focusFirst(form)) return;
 
-  // Odchod z týmu (jiná volba týmu nebo sobota, která tým mít nemůže) jen
-  // po potvrzení — jedním kliknutím na Uložit se to stát nesmí.
-  if (currentTeamId && teamMode !== 'ponechat') {
-    const reason = teamModeSection.hidden ? 'Sobotní účast nemůže být v týmu. ' : '';
+  // Tým se tu nemění (zakládá/opouští se v záložce Tým) — jen sobotní
+  // účast tým mít nemůže, a to jen po potvrzení.
+  const isWeekend = form.category.value === 'weekend';
+  if (currentTeamId && !isWeekend) {
     const deleted = currentTeamSize <= 1 ? ' Jste v něm sami, takže se tým smaže.' : '';
-    if (!confirm(reason + 'Uložením odejdete z týmu „' + currentTeamName + '“.' + deleted + ' Pokračovat?')) return;
+    if (!confirm('Sobotní účast nemůže být v týmu. Uložením odejdete z týmu „' + currentTeamName + '“.' + deleted + ' Pokračovat?')) return;
   }
 
   FormErrors.busy(submitBtn, true);
@@ -390,9 +467,7 @@ form.addEventListener('submit', async (e) => {
       interestedInFood: form.interested_in_food.checked,
       interestedInSleepover: form.interested_in_sleepover.checked,
       note: form.note.value.trim(),
-      teamMode,
-      teamName,
-      inviteCode,
+      teamMode: isWeekend ? 'ponechat' : 'sam',
     });
     if (getPendingRegistration(currentUser)) {
       currentUser = (await clearPendingRegistration()) || currentUser;
@@ -400,7 +475,9 @@ form.addEventListener('submit', async (e) => {
     await loadAndRender();
     FormErrors.success(regMessageEl, 'Přihláška uložena.');
   } catch (err) {
-    showRegistrationError(err, teamMode);
+    // Chyby z DB (např. kapitán nemůže odejít) — hlášky jsou česky,
+    // viz translateDbError().
+    FormErrors.form(regMessageEl, err.message);
   }
   FormErrors.busy(submitBtn, false);
 });
@@ -422,6 +499,79 @@ document.getElementById('cancel-registration-btn').addEventListener('click', asy
   }
   await loadAndRender();
   FormErrors.success(regMessageEl, 'Přihláška na turnaj byla zrušena.');
+});
+
+// ─── Akce v záložce Tým ───
+
+// Chyba akce týmu k poli, kam patří (err.field z DB: team_name / invite_code),
+// jinak do boxu nahoře v záložce.
+function showTeamError(err, teamMode, input) {
+  const field = registrationErrorField(err, teamMode);
+  if (input && (field === 'team_name' || field === 'invite_code')) {
+    FormErrors.field(input, err.message);
+    input.focus();
+  } else {
+    FormErrors.form(teamMessageEl, err.message);
+  }
+}
+
+createTeamForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  FormErrors.clear(createTeamForm, teamMessageEl);
+  const teamName = createTeamInput.value.trim();
+  if (!teamName) FormErrors.field(createTeamInput, 'Zadejte název týmu.');
+  else validateMaxLength(createTeamInput, FIELD_LIMITS.teamName, 'Název týmu');
+  if (FormErrors.focusFirst(createTeamForm)) return;
+  if (!savedRegistration) return;
+
+  const btn = document.getElementById('create-team-btn');
+  FormErrors.busy(btn, true);
+  try {
+    await saveTeamChoice('zalozit', { teamName });
+    createTeamInput.value = '';
+    await loadAndRender({ keepForm: true });
+    FormErrors.success(teamMessageEl, 'Tým je založený. Kód pro spoluhráče najdete níže.');
+  } catch (err) {
+    showTeamError(err, 'zalozit', createTeamInput);
+  }
+  FormErrors.busy(btn, false);
+});
+
+joinTeamForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  FormErrors.clear(joinTeamForm, teamMessageEl);
+  const inviteCode = joinTeamInput.value.trim();
+  if (!inviteCode) FormErrors.field(joinTeamInput, 'Zadejte kód týmu.');
+  if (FormErrors.focusFirst(joinTeamForm)) return;
+  if (!savedRegistration) return;
+
+  const btn = document.getElementById('join-team-btn');
+  FormErrors.busy(btn, true);
+  try {
+    await saveTeamChoice('pripojit', { inviteCode });
+    joinTeamInput.value = '';
+    await loadAndRender({ keepForm: true });
+    FormErrors.success(teamMessageEl, 'Jste v týmu.');
+  } catch (err) {
+    showTeamError(err, 'pripojit', joinTeamInput);
+  }
+  FormErrors.busy(btn, false);
+});
+
+leaveTeamBtn.addEventListener('click', async () => {
+  if (!savedRegistration || !currentTeamId) return;
+  const deleted = currentTeamSize === 1 ? ' Jste v něm sami, takže se tým smaže.' : '';
+  if (!confirm('Opravdu chcete opustit tým „' + currentTeamName + '“?' + deleted)) return;
+  teamMessageEl.className = 'form-message';
+  FormErrors.busy(leaveTeamBtn, true);
+  try {
+    await saveTeamChoice('sam');
+    await loadAndRender({ keepForm: true });
+    FormErrors.success(teamMessageEl, 'Tým jste opustili.');
+  } catch (err) {
+    FormErrors.form(teamMessageEl, err.message);
+  }
+  FormErrors.busy(leaveTeamBtn, false);
 });
 
 document.getElementById('team-rename-btn').addEventListener('click', async () => {
@@ -450,20 +600,35 @@ document.getElementById('team-rename-btn').addEventListener('click', async () =>
   FormErrors.success(teamMessageEl, 'Tým byl přejmenován.');
 });
 
-document.getElementById('delete-account-btn').addEventListener('click', async () => {
+// ─── Smazání účtu (s heslem) ───
+// Heslo ověřuje databáze uvnitř delete_my_account — bez správného hesla
+// účet nesmaže, ani při volání přímo přes API. Vrací false při špatném
+// heslu; kapitána týmu s dalšími členy odmítne chybou (musí nejdřív
+// předat kapitánství).
+const deleteForm = document.getElementById('delete-form');
+deleteForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById('delete-message');
+  const passwordInput = document.getElementById('delete-password');
+  FormErrors.clear(deleteForm, msg);
+  if (!passwordInput.value) FormErrors.field(passwordInput, 'Zadejte své heslo.');
+  if (FormErrors.focusFirst(deleteForm)) return;
   if (!confirm('Opravdu chcete smazat svůj účet a všechny údaje v něm? Tento krok nejde vrátit.')) return;
 
   const btn = document.getElementById('delete-account-btn');
-  const msg = document.getElementById('delete-message');
-  msg.className = 'form-message';
   FormErrors.busy(btn, true);
-
-  // Kapitána týmu s dalšími členy DB odmítne (musí nejdřív předat
-  // kapitánství), chybová hláška pak přijde odtud.
-  const { error } = await supabaseClient.rpc('delete_my_account', { p_event_year: EVENT_YEAR });
-  if (error) {
-    FormErrors.form(msg, translateDbError(error));
+  const { data: deleted, error } = await supabaseClient.rpc('delete_my_account', {
+    p_event_year: EVENT_YEAR,
+    p_password: passwordInput.value,
+  });
+  if (error || deleted !== true) {
     FormErrors.busy(btn, false);
+    if (error && dbErrorField(error) !== 'current_password') {
+      FormErrors.form(msg, translateDbError(error));
+    } else {
+      FormErrors.field(passwordInput, error ? translateDbError(error) : 'Heslo není správné.');
+      FormErrors.focusFirst(deleteForm);
+    }
     return;
   }
   await signOutAndClear();
@@ -476,111 +641,54 @@ document.getElementById('logout-btn').addEventListener('click', async () => {
   window.location.href = '/';
 });
 
-const nameForm = document.getElementById('name-form');
-const nameMessageEl = document.getElementById('name-message');
-nameForm.addEventListener('submit', async (e) => {
+// ─── Osobní údaje: přezdívka, jméno a telefon jedním tlačítkem Uložit ───
+// E-mail se v profilu měnit nedá (slouží k přihlášení; změnu řeší
+// organizátoři), jen se zobrazuje.
+const profileForm = document.getElementById('profile-form');
+const profileMessageEl = document.getElementById('profile-message');
+
+profileForm.addEventListener('submit', async (e) => {
   e.preventDefault();
-  FormErrors.clear(nameForm, nameMessageEl);
+  FormErrors.clear(profileForm, profileMessageEl);
+  const nicknameInput = document.getElementById('profile-nickname');
   const firstInput = document.getElementById('profile-firstname');
   const lastInput = document.getElementById('profile-lastname');
+  const prefix = document.getElementById('profile-phone-prefix').value;
+  const numberInput = document.getElementById('profile-phone-number');
+  const nickname = nicknameInput.value.trim();
   const firstName = firstInput.value.trim();
   const lastName = lastInput.value.trim();
+  const number = numberInput.value.trim();
+
+  validateMaxLength(nicknameInput, FIELD_LIMITS.nickname, 'Přezdívka');
   if (!firstName) FormErrors.field(firstInput, 'Zadejte jméno.');
   else validateMaxLength(firstInput, FIELD_LIMITS.name, 'Jméno');
   if (!lastName) FormErrors.field(lastInput, 'Zadejte příjmení.');
   else validateMaxLength(lastInput, FIELD_LIMITS.name, 'Příjmení');
-  if (FormErrors.focusFirst(nameForm)) return;
-
-  const btn = document.getElementById('name-submit-btn');
-  FormErrors.busy(btn, true);
-  const { error } = await supabaseClient
-    .from('profiles')
-    .update({ first_name: firstName, last_name: lastName })
-    .eq('id', currentUser.id);
-  FormErrors.busy(btn, false);
-
-  if (error) {
-    FormErrors.form(nameMessageEl, translateDbError(error));
-    return;
-  }
-  firstInput.value = firstName;
-  lastInput.value = lastName;
-  headingEl.textContent = 'Ahoj, ' + firstName + '!';
-  FormErrors.success(nameMessageEl, 'Jméno bylo změněno.');
-});
-
-const phoneForm = document.getElementById('phone-form');
-const phoneMessageEl = document.getElementById('phone-message');
-phoneForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  FormErrors.clear(phoneForm, phoneMessageEl);
-  const prefix = document.getElementById('profile-phone-prefix').value;
-  const numberInput = document.getElementById('profile-phone-number');
-  const number = numberInput.value.trim();
   if (!isValidPhoneNumber(number)) {
     FormErrors.field(numberInput, 'Zadejte telefonní číslo bez mezer – přesně 9 číslic.');
-    FormErrors.focusFirst(phoneForm);
-    return;
   }
+  if (FormErrors.focusFirst(profileForm)) return;
 
-  const btn = document.getElementById('phone-submit-btn');
+  const btn = document.getElementById('profile-submit-btn');
   FormErrors.busy(btn, true);
   const { error } = await supabaseClient
     .from('profiles')
-    .update({ phone: prefix + number })
+    // Prázdná přezdívka = žádná (null), ne prázdný text.
+    .update({ nickname: nickname || null, first_name: firstName, last_name: lastName, phone: prefix + number })
     .eq('id', currentUser.id);
   FormErrors.busy(btn, false);
-
   if (error) {
-    FormErrors.form(phoneMessageEl, translateDbError(error));
-  } else {
-    FormErrors.success(phoneMessageEl, 'Telefon byl změněn.');
+    FormErrors.form(profileMessageEl, translateDbError(error));
+    return;
   }
-});
-
-const emailForm = document.getElementById('email-form');
-const emailMessageEl = document.getElementById('email-message');
-emailForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  FormErrors.clear(emailForm, emailMessageEl);
-  const emailInput = document.getElementById('new-email');
-  const newEmail = emailInput.value.trim();
-  if (validateEmailField(emailInput) && newEmail.toLowerCase() === (currentUser.email || '').toLowerCase()) {
-    FormErrors.field(emailInput, 'Tohle je vaše současná e-mailová adresa.');
-  }
-  if (FormErrors.focusFirst(emailForm)) return;
-
-  const btn = document.getElementById('email-submit-btn');
-  FormErrors.busy(btn, true);
-  // Supabase ve výchozím nastavení vyžaduje potvrzení odkazem poslaným
-  // na starý i nový e-mail, než se změna skutečně projeví — session
-  // uživatele zatím zůstává na staré adrese.
-  let error;
-  try {
-    // Odkazy z potvrzovacích e-mailů vedou zpět sem, výsledek ukáže
-    // showEmailChangeResult() (bez emailRedirectTo by vedly na výchozí
-    // adresu ze Supabase, kde se nic nezobrazí).
-    ({ error } = await supabaseClient.auth.updateUser(
-      { email: newEmail },
-      { emailRedirectTo: window.location.origin + '/profil' }
-    ));
-  } catch (err) {
-    error = err;
-  }
-  FormErrors.busy(btn, false);
-
-  if (error) {
-    const code = authErrorCode(error);
-    if (['email_exists', 'user_already_exists', 'email_address_invalid'].includes(code)) {
-      // Obecně — nepotvrzujeme, jestli adresu už někdo používá.
-      FormErrors.field(emailInput, 'Na tuto adresu e-mail změnit nejde. Zkuste prosím jinou.');
-      FormErrors.focusFirst(emailForm);
-    } else {
-      FormErrors.form(emailMessageEl, translateAuthError(error));
-    }
-  } else {
-    FormErrors.success(emailMessageEl, 'Na starou i novou e-mailovou adresu jsme poslali odkaz pro potvrzení změny.');
-  }
+  nicknameInput.value = nickname;
+  firstInput.value = firstName;
+  lastInput.value = lastName;
+  showDisplayName(firstName);
+  FormErrors.success(profileMessageEl, 'Údaje jsou uložené.');
+  // Soupiska týmu ukazuje přezdívku — překreslit (formulář přihlášky nechat).
+  if (currentTeamId) loadAndRender({ keepForm: true });
 });
 
 const passwordForm = document.getElementById('password-form');
@@ -588,9 +696,11 @@ const passwordMessageEl = document.getElementById('password-message');
 passwordForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   FormErrors.clear(passwordForm, passwordMessageEl);
+  const currentInput = document.getElementById('current-password');
   const passwordInput = document.getElementById('new-password');
   const againInput = document.getElementById('new-password-again');
   const newPassword = passwordInput.value;
+  if (!currentInput.value) FormErrors.field(currentInput, 'Zadejte současné heslo.');
   if (!newPassword) {
     FormErrors.field(passwordInput, 'Zadejte nové heslo.');
   } else if (passwordProblem(newPassword)) {
@@ -602,6 +712,23 @@ passwordForm.addEventListener('submit', async (e) => {
 
   const btn = document.getElementById('password-submit-btn');
   FormErrors.busy(btn, true);
+  // Současné heslo ověří databáze (verify_my_password, s omezením počtu
+  // pokusů). Supabase Auth samo staré heslo při změně nechce — skutečnou
+  // ochranu na serveru dá až „Secure password change“ v nastavení Supabase.
+  const { data: currentOk, error: verifyError } = await supabaseClient.rpc('verify_my_password', {
+    p_password: currentInput.value,
+  });
+  if (verifyError || currentOk !== true) {
+    FormErrors.busy(btn, false);
+    if (verifyError && dbErrorField(verifyError) !== 'current_password') {
+      FormErrors.form(passwordMessageEl, translateDbError(verifyError));
+    } else {
+      FormErrors.field(currentInput, verifyError ? translateDbError(verifyError) : 'Současné heslo není správné.');
+      FormErrors.focusFirst(passwordForm);
+    }
+    return;
+  }
+
   let error;
   try {
     ({ error } = await supabaseClient.auth.updateUser({ password: newPassword }));
@@ -619,7 +746,9 @@ passwordForm.addEventListener('submit', async (e) => {
       FormErrors.form(passwordMessageEl, translateAuthError(error));
     }
   } else {
-    passwordForm.reset();
+    currentInput.value = '';
+    passwordInput.value = '';
+    againInput.value = '';
     FormErrors.success(passwordMessageEl, 'Heslo bylo změněno.');
   }
 });

@@ -60,34 +60,116 @@ function isLikelyOrganizer() {
   }
 }
 
-function authNavLinks() {
-  if (!AUTH_LINKS_ENABLED) return [];
-  const loggedIn = isLikelyLoggedIn();
-  const organizer = loggedIn && isLikelyOrganizer();
+// Jméno do menu v liště ukládá /profil (js/auth.js, rememberDisplayName).
+function likelyDisplayName() {
+  try {
+    return localStorage.getItem('fr_display_name') || '';
+  } catch {
+    return '';
+  }
+}
 
-  if (!loggedIn) {
+// Sekce profilu — stejné kotvy jako záložky v profil.html.
+const PROFILE_SECTIONS = [
+  { hash: 'udaje', label: 'Osobní údaje a účet', short: 'Údaje' },
+  { hash: 'prihlaska', label: 'Přihláška na turnaj', short: 'Přihláška' },
+  { hash: 'tym', label: 'Tým', short: 'Tým' },
+  { hash: 'program', label: 'Doprovodný program', short: 'Program' },
+  { hash: 'platba', label: 'Platba', short: 'Platba' },
+];
+
+// Odhlášení z menu. Stránky účtu mají Supabase klienta (signOutAndClear
+// z js/auth.js), veřejné stránky ne — ty pošlou na /profil#odhlasit,
+// kde se odhlášení dokončí (js/pages/profil.js).
+async function navLogout() {
+  if (typeof signOutAndClear === 'function') {
+    await signOutAndClear();
+    window.location.href = '/';
+  } else {
+    window.location.href = '/profil#odhlasit';
+  }
+}
+
+// HTML pro přihlášené/nepřihlášené: { nav, drawer }. Jméno se doplní až
+// po vložení přes textContent (zadává ho uživatel — nikdy ne do HTML).
+function authNavHtml() {
+  if (!AUTH_LINKS_ENABLED) return { nav: '', drawer: '' };
+  if (!isLikelyLoggedIn()) {
     // Registrace v menu schválně není — vede se na ni z přihlašovací
     // stránky („Ještě nemáte účet?“) a z patičky.
-    return [
-      { href: '/prihlaseni', label: 'Přihlášení', cta: true },
-    ];
+    return {
+      nav: '<a href="/prihlaseni" class="nav-cta">Přihlášení</a>',
+      drawer: '<div class="drawer-auth"><a href="/prihlaseni" class="drawer-cta">Přihlášení</a></div>',
+    };
   }
-  const links = [];
-  if (organizer) links.push({ href: '/organizace', label: 'Přihlášky' });
-  links.push({ href: '/profil', label: 'Můj profil', cta: true });
-  return links;
+  const organizer = isLikelyOrganizer();
+  const sectionItems = PROFILE_SECTIONS
+    .map((s) => `<li><a href="/profil#${s.hash}">${s.label}</a></li>`)
+    .join('');
+  const organizerItem = organizer
+    ? '<li class="nav-user-sep"><a href="/organizace">Organizace – přihlášky</a></li>'
+    : '';
+  const nav = `<div class="nav-user" id="nav-user">
+        <button type="button" class="nav-cta nav-user-btn" id="nav-user-btn" aria-expanded="false" aria-controls="nav-user-menu">
+          <ion-icon name="person-outline" aria-hidden="true"></ion-icon>
+          <span class="nav-user-name" data-display-name>Můj profil</span>
+          <ion-icon name="chevron-down-outline" class="nav-user-chevron" aria-hidden="true"></ion-icon>
+        </button>
+        <ul class="nav-user-menu" id="nav-user-menu" hidden>
+          ${sectionItems}
+          ${organizerItem}
+          <li class="nav-user-sep"><button type="button" class="nav-user-logout" data-logout>Odhlásit se</button></li>
+        </ul>
+      </div>`;
+  const drawer = `<div class="drawer-auth">
+    <a href="/profil" class="drawer-cta"><span data-display-name>Můj profil</span></a>
+    <ul class="drawer-profile-links">${PROFILE_SECTIONS.map((s) => `<li><a href="/profil#${s.hash}">${s.short}</a></li>`).join('')}</ul>
+    ${organizer ? '<a href="/organizace" class="drawer-login">Organizace – přihlášky</a>' : ''}
+    <button type="button" class="drawer-login drawer-logout" data-logout>Odhlásit se</button>
+  </div>`;
+  return { nav, drawer };
+}
+
+// Rozbalovací menu u jména: tlačítko + seznam odkazů (vzor „disclosure“,
+// ne role=menu — jsou to obyčejné odkazy). Zavírá se Escapem, kliknutím
+// mimo, odchodem focusu mimo menu a výběrem položky.
+function setupUserMenu() {
+  const wrap = document.getElementById('nav-user');
+  if (!wrap) return;
+  const btn = document.getElementById('nav-user-btn');
+  const menu = document.getElementById('nav-user-menu');
+  function setOpen(open, returnFocus) {
+    menu.hidden = !open;
+    btn.setAttribute('aria-expanded', String(open));
+    wrap.classList.toggle('open', open);
+    if (!open && returnFocus) btn.focus();
+  }
+  btn.addEventListener('click', () => setOpen(menu.hidden));
+  menu.addEventListener('click', (e) => {
+    if (e.target.closest('a')) setOpen(false);
+  });
+  document.addEventListener('click', (e) => {
+    if (!menu.hidden && !wrap.contains(e.target)) setOpen(false);
+  });
+  wrap.addEventListener('focusout', (e) => {
+    if (!menu.hidden && e.relatedTarget && !wrap.contains(e.relatedTarget)) setOpen(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !menu.hidden) setOpen(false, true);
+  });
+}
+
+// Doplní jméno do lišty (volá i /profil po načtení nebo změně jména).
+function updateNavDisplayName(name) {
+  document.querySelectorAll('[data-display-name]').forEach((el) => {
+    el.textContent = name || 'Můj profil';
+  });
 }
 
 (() => {
-  const authLinks = authNavLinks();
-  const navAuthHtml = authLinks
-    .map((l) => `<a href="${l.href}" class="${l.cta ? 'nav-cta' : 'nav-login'}">${l.label}</a>`)
-    .join('\n      ');
-  const drawerAuthHtml = authLinks.length
-    ? `<div class="drawer-auth">
-    ${authLinks.map((l) => `<a href="${l.href}" class="${l.cta ? 'drawer-cta' : 'drawer-login'}">${l.label}</a>`).join('\n    ')}
-  </div>`
-    : '';
+  const authHtml = authNavHtml();
+  const navAuthHtml = authHtml.nav;
+  const drawerAuthHtml = authHtml.drawer;
 
   // Odkaz „Přeskočit na obsah“: první prvek stránky pro Tab, viditelný jen
   // při focusu. Vede na <main id="obsah" tabindex="-1"> každé stránky.
@@ -124,6 +206,9 @@ function authNavLinks() {
 `;
 
   document.getElementById('nav-placeholder').outerHTML = NAV_HTML;
+  updateNavDisplayName(likelyDisplayName());
+  setupUserMenu();
+  document.querySelectorAll('[data-logout]').forEach((b) => b.addEventListener('click', navLogout));
 
   // Odkazy jsou bez .html (/turnaj), adresa v prohlížeči ale může být
   // i /turnaj.html nebo /index.html — sjednotit, ať se aktivní odkaz najde vždy.
