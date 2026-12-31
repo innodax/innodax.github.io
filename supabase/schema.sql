@@ -1,4 +1,4 @@
--- FokusRoll — databázové schéma pro Supabase (Postgres)
+-- Fokus Roll — databázové schéma pro Supabase (Postgres)
 -- Spustit v Supabase Dashboard → SQL Editor → New query → vložit celé → Run
 --
 -- Obsahuje:
@@ -256,7 +256,7 @@ begin
   elsif p_team_mode = 'pripojit' then
     v_team_id := public.lookup_team_id_by_code(p_invite_code, p_event_year);
     if v_team_id is null then
-      raise exception 'Neplatný kód skupiny.' using hint = 'invite_code';
+      raise exception 'Neplatný kód týmu.' using hint = 'invite_code';
     end if;
     -- Limit velikosti týmu. Zámek řádku týmu (FOR UPDATE) řeší souběh:
     -- dva lidé připojující se naráz na poslední místo se seřadí za sebe

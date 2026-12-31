@@ -65,7 +65,7 @@ async function loadTeamMembers(isCaptain) {
     nameSpan.textContent = name
       + (label ? ' – ' + label : '')
       + (row.is_captain ? ' · kapitán' : '')
-      + (row.profile_id === currentUser.id ? ' (ty)' : '');
+      + (row.profile_id === currentUser.id ? ' (vy)' : '');
     li.appendChild(nameSpan);
 
     if (isCaptain && row.profile_id !== currentUser.id) {
@@ -202,7 +202,7 @@ async function loadAndRender() {
       teamInfo.appendChild(teamNameEl);
       if (isCaptain) {
         teamInfo.appendChild(document.createElement('br'));
-        teamInfo.appendChild(document.createTextNode('Kód pro připojení dalších členů: '));
+        teamInfo.appendChild(document.createTextNode('Kód týmu pro připojení dalších členů: '));
         const codeEl = document.createElement('strong');
         codeEl.style.color = 'var(--hot-orange)';
         codeEl.textContent = registration.teams.invite_code;

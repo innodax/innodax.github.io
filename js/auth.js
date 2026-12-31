@@ -171,7 +171,10 @@ function watchSession() {
 // ty ukážeme, jak jsou. Cokoliv jiného (porušené omezení, oprávnění…) je
 // technické — uživateli obecnou hlášku, detail jen do konzole.
 function translateDbError(error) {
-  if (error?.code === 'P0001' && error.message) return error.message;
+  if (error?.code === 'P0001' && error.message) {
+    // Starší verze DB funkce (před úpravou schema.sql) ještě píše „kód skupiny“.
+    return error.message.replace('kód skupiny', 'kód týmu');
+  }
   if (isNetworkError(error)) return NETWORK_ERROR_MESSAGE;
   if (sessionUserId && isSessionExpiredError(error)) {
     showSessionExpired();
