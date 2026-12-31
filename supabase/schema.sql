@@ -88,7 +88,8 @@ create table public.tournament_registrations (
   team_id uuid references public.teams(id) on delete set null,
   category text not null check (category in ('weekend', 'saturday')),
   experience text check (experience in ('beginner', 'intermediate', 'expert')),
-  -- Předběžný, nezávazný zájem — neslouží jako závazná objednávka jídla/lůžka.
+  -- Strava: účastník ji chce (+ 300 Kč na místě), organizátoři podle toho
+  -- objednávají. Přespání: předběžný, nezávazný zájem.
   interested_in_food boolean not null default false,
   interested_in_sleepover boolean not null default false,
   note text check (char_length(note) <= 2000),

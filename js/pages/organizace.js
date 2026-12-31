@@ -75,7 +75,7 @@ function renderStats() {
     ['Jen sobota', count((r) => r.category === 'saturday')],
     ['Týmů', teamCount],
     ['Zaplaceno', paid + ' / ' + registrations.length],
-    ['Zájem o stravu', count((r) => r.interested_in_food)],
+    ['Strava', count((r) => r.interested_in_food)],
     ['Zájem o přespání', count((r) => r.interested_in_sleepover)],
     ['Nedokončených', incompleteAccounts.length],
   ];

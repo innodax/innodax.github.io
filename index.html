@@ -204,7 +204,8 @@
 
   <section class="cta-banner">
     <h2>Nenechte si to ujít!</h2>
-    <p>Registrace zatím nebyla spuštěna, sledujte nás pro aktuální informace. Chcete jen na sobotní volný program jako šerm, lukostřelbu nebo si půjčit deskové hry? Stačí přijít a zapsat se na místě. A třeba budeme mít na poslední chvíli volno na nějakém larpu nebo RPG.</p>
+    <p>Registrace na turnaj je spuštěna. Přihlaste sebe i svou družinu – tým může mít až 5 hráčů. Chcete jen na sobotní volný program jako šerm, lukostřelbu nebo si půjčit deskové hry? Stačí přijít a zapsat se na místě. A třeba budeme mít na poslední chvíli volno na nějakém larpu nebo RPG.</p>
+    <a href="/registrace" class="btn-primary cta-banner-btn" id="banner-cta">Registrovat se na turnaj <ion-icon name="arrow-forward-outline"></ion-icon></a>
   </section>
 
   <section class="sponsors">
@@ -226,12 +227,14 @@
 
   <script src="nav.js"></script>
   <script>
-    // Přihlášený uživatel se znovu registrovat nepotřebuje — tlačítko v hero
-    // ho místo toho pošle do profilu k jeho přihlášce (isLikelyLoggedIn z nav.js).
+    // Přihlášený uživatel se znovu registrovat nepotřebuje — tlačítka
+    // „Registrovat se“ (hero a banner dole) ho místo toho pošlou do profilu
+    // k jeho přihlášce (isLikelyLoggedIn z nav.js).
     if (isLikelyLoggedIn()) {
-      const cta = document.getElementById('hero-cta');
-      cta.href = '/profil';
-      cta.firstChild.textContent = 'Moje přihláška ';
+      document.querySelectorAll('#hero-cta, #banner-cta').forEach((cta) => {
+        cta.href = '/profil';
+        cta.firstChild.textContent = 'Moje přihláška ';
+      });
     }
   </script>
   <script src="footer.js"></script>

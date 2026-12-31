@@ -276,3 +276,11 @@
 }
 .gallery-lightbox-close ion-icon { display: block; }
 .gallery-lightbox-close:hover { border-color: var(--hot-orange); color: var(--hot-orange); }
+
+/* Tlačítko registrace v oranžovém banneru dole — černé, ať na oranžové vynikne. */
+.cta-banner-btn {
+  position: relative;
+  z-index: 1;
+  background: var(--black);
+  color: var(--white);
+}
