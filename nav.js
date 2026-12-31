@@ -1,7 +1,38 @@
-function closeDrawer() {
-  document.getElementById('burger').classList.remove('open');
-  document.getElementById('drawer').classList.remove('open');
+// Mobilní menu. Otevřené menu překrývá celou stránku, takže zbytek stránky
+// (vše mimo horní lištu a menu) je mezitím inert — Tab ani čtečka se
+// nedostanou „pod“ menu.
+function setPageInert(on) {
+  Array.from(document.body.children).forEach((el) => {
+    if (el.id === 'nav' || el.id === 'drawer' || el.tagName === 'SCRIPT') return;
+    el.inert = on;
+  });
+}
+
+function openDrawer() {
+  const burger = document.getElementById('burger');
+  const drawer = document.getElementById('drawer');
+  burger.classList.add('open');
+  drawer.classList.add('open');
+  burger.setAttribute('aria-expanded', 'true');
+  burger.setAttribute('aria-label', 'Zavřít menu');
+  document.body.style.overflow = 'hidden';
+  setPageInert(true);
+  const firstLink = drawer.querySelector('a');
+  if (firstLink) firstLink.focus();
+}
+
+// returnFocus: po zavření Escapem vrátit focus na tlačítko menu.
+function closeDrawer(returnFocus) {
+  const burger = document.getElementById('burger');
+  const drawer = document.getElementById('drawer');
+  const wasOpen = drawer.classList.contains('open');
+  burger.classList.remove('open');
+  drawer.classList.remove('open');
+  burger.setAttribute('aria-expanded', 'false');
+  burger.setAttribute('aria-label', 'Otevřít menu');
   document.body.style.overflow = '';
+  setPageInert(false);
+  if (wasOpen && returnFocus === true) burger.focus();
 }
 
 // Odkazy na registraci/přihlášení/profil v menu (false = schovat, např.
@@ -75,7 +106,7 @@ function authNavLinks() {
     <div class="nav-actions">
       ${navAuthHtml}
     </div>
-    <button class="nav-burger" id="burger" aria-label="Toggle menu">
+    <button type="button" class="nav-burger" id="burger" aria-label="Otevřít menu" aria-expanded="false" aria-controls="drawer">
       <span></span><span></span><span></span>
     </button>
   </div>
@@ -104,9 +135,8 @@ function authNavLinks() {
   const burger = document.getElementById('burger');
   const drawer = document.getElementById('drawer');
   burger.addEventListener('click', () => {
-    const open = burger.classList.toggle('open');
-    drawer.classList.toggle('open', open);
-    document.body.style.overflow = open ? 'hidden' : '';
+    if (drawer.classList.contains('open')) closeDrawer();
+    else openDrawer();
   });
   // Kliknutí na odkaz v mobilním menu menu zavře. Delegovaně přes listener,
   // ne inline onclick="" — ty by zablokovala Content-Security-Policy.
@@ -114,6 +144,13 @@ function authNavLinks() {
     if (e.target.closest('a')) closeDrawer();
   });
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && drawer.classList.contains('open')) closeDrawer();
+    if (e.key === 'Escape' && drawer.classList.contains('open')) closeDrawer(true);
+  });
+  // Mobilní menu existuje jen do 1024 px (style.css, @media max-width: 1024px).
+  // Po rozšíření okna (např. otočení tabletu) by zůstalo otevřené bez
+  // křížku a se zamčeným posouváním stránky — proto ho zavřít.
+  const mobileMenuQuery = window.matchMedia('(max-width: 1024px)');
+  mobileMenuQuery.addEventListener('change', (e) => {
+    if (!e.matches) closeDrawer();
   });
 })();

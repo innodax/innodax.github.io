@@ -153,17 +153,20 @@
       <h2>Jak to <span>vypadalo</span></h2>
       <p class="section-lead">Pár momentů z minulých ročníků FokusRoll.</p>
     </div>
-    <div class="carousel carousel-full-bleed" id="carousel">
-      <button class="gallery-nav prev" id="carousel-prev" aria-label="Předchozí fotka"><ion-icon name="chevron-back-outline"></ion-icon></button>
+    <div class="carousel carousel-full-bleed" id="carousel" role="region" aria-label="Galerie fotek z minulých ročníků">
+      <button type="button" class="gallery-nav prev" id="carousel-prev" aria-label="Předchozí fotka"><ion-icon name="chevron-back-outline"></ion-icon></button>
       <div class="carousel-stage" id="carousel-stage"></div>
-      <button class="gallery-nav next" id="carousel-next" aria-label="Další fotka"><ion-icon name="chevron-forward-outline"></ion-icon></button>
+      <button type="button" class="gallery-nav next" id="carousel-next" aria-label="Další fotka"><ion-icon name="chevron-forward-outline"></ion-icon></button>
+      <button type="button" class="gallery-nav pause" id="carousel-pause" aria-label="Pozastavit prezentaci"><ion-icon name="pause-outline"></ion-icon></button>
     </div>
   </section>
 
-  <div class="gallery-lightbox" id="gallery-lightbox">
-    <button class="gallery-lightbox-close" id="gallery-lightbox-close" aria-label="Zavřít"><ion-icon name="close-outline"></ion-icon></button>
-    <img src="" alt="" id="gallery-lightbox-img" />
-  </div>
+  <!-- Zvětšená fotka: nativní modální <dialog> — drží focus uvnitř,
+       zavírá se Escapem a čtečky ho ohlásí jako dialog. -->
+  <dialog class="gallery-lightbox" id="gallery-lightbox" aria-label="Zvětšená fotka" tabindex="-1">
+    <button type="button" class="gallery-lightbox-close" id="gallery-lightbox-close" aria-label="Zavřít"><ion-icon name="close-outline"></ion-icon></button>
+    <img alt="" id="gallery-lightbox-img" />
+  </dialog>
 
   <section class="section section-alt">
     <div class="container">
@@ -269,29 +272,55 @@
 
     const galleryLightbox = document.getElementById('gallery-lightbox');
     const galleryLightboxImg = document.getElementById('gallery-lightbox-img');
-    function closeGalleryLightbox() { galleryLightbox.classList.remove('open'); }
+    let lightboxOpener = null;
+    function closeGalleryLightbox() { galleryLightbox.close(); }
     function openGalleryLightbox(src, alt) {
+      lightboxOpener = document.activeElement;
       galleryLightboxImg.src = src;
       galleryLightboxImg.alt = alt;
-      galleryLightbox.classList.add('open');
+      galleryLightbox.showModal();
+      // Focus na samotný dialog (ne na křížek) — po kliknutí myší by jinak
+      // měl křížek viditelný kroužek focusu. Tab pak vede na křížek.
+      galleryLightbox.focus();
     }
     document.getElementById('gallery-lightbox-close').addEventListener('click', closeGalleryLightbox);
+    // Klik mimo fotku (na tmavé pozadí dialogu) ho zavře.
     galleryLightbox.addEventListener('click', e => { if (e.target === galleryLightbox) closeGalleryLightbox(); });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeGalleryLightbox(); });
+    // Po zavření (křížkem, klikem vedle i Escapem) vrátit focus tam, odkud
+    // se fotka otevřela — klávesnice nezačíná znovu od začátku stránky.
+    galleryLightbox.addEventListener('close', () => {
+      if (lightboxOpener && document.contains(lightboxOpener)) lightboxOpener.focus();
+    });
 
     (function () {
+      // Originál (2000 px) jen do zvětšené fotky; v galerii menší WebP verze
+      // (img/home-gallery/web/<n>-<šířka>.webp) podle šířky displeje.
       const photos = Array.from({ length: 20 }, (_, i) => `img/home-gallery/${i + 1}.jpg`);
+      const webpSrcset = (i) => [480, 800, 1200].map((w) => `img/home-gallery/web/${i + 1}-${w}.webp ${w}w`).join(', ');
+      // Šířka fotky odpovídá .carousel-slide: clamp(240px, 34vw, 720px).
+      const SLIDE_SIZES = '(max-width: 706px) 240px, (min-width: 2118px) 720px, 34vw';
 
       const stage = document.getElementById('carousel-stage');
       const carouselEl = document.getElementById('carousel');
       const total = photos.length;
       let current = 0;
       let timer = null;
+      const pauseBtn = document.getElementById('carousel-pause');
+      // Pozastaveno uživatelem (tlačítko), nebo rovnou při omezení animací
+      // v systému. Najetí myší / focus uvnitř galerie zastaví jen dočasně.
+      let paused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let hovered = false;
+      let focusedInside = false;
 
+      // Fotky leží přes sebe na jednom místě, takže loading="lazy" by
+      // stáhl všech 20. Zdroj se proto nastaví až fotce, která je vidět
+      // nebo bude vidět po dalším posunu (viz render()).
       const slides = photos.map((src, i) => {
-        const el = document.createElement('div');
+        const el = document.createElement('button');
+        el.type = 'button';
         el.className = 'carousel-slide';
-        el.innerHTML = `<img src="${src}" alt="Fotka z ročníku FokusRoll" loading="lazy" />`;
+        // loading="lazy" zůstává: fotky se stáhnou, až se galerie blíží obrazovce.
+        el.innerHTML = '<picture><source type="image/webp" /><img alt="" loading="lazy" /></picture>';
         el.addEventListener('click', () => {
           if (i === current) {
             openGalleryLightbox(src, 'Fotka z ročníku FokusRoll');
@@ -313,11 +342,32 @@
         return diff;
       }
 
+      function loadSlide(el, i) {
+        if (el.dataset.loaded) return;
+        el.dataset.loaded = '1';
+        const source = el.querySelector('source');
+        source.sizes = SLIDE_SIZES;
+        source.srcset = webpSrcset(i);
+        el.querySelector('img').src = photos[i];
+      }
+
       function render() {
         const carouselWidth = carouselEl.offsetWidth || 1280;
         slides.forEach((el, i) => {
           const offset = normalizedOffset(i);
           const abs = Math.abs(offset);
+          if (abs <= 3) loadSlide(el, i);
+          // Klávesnicí jde jen na aktuální fotku (zvětšení); posun dělají
+          // tlačítka Předchozí/Další. Ostatní fotky čtečky přeskočí.
+          if (abs === 0) {
+            el.tabIndex = 0;
+            el.removeAttribute('aria-hidden');
+            el.setAttribute('aria-label', `Zvětšit fotku ${i + 1} z ${total}`);
+          } else {
+            el.tabIndex = -1;
+            el.setAttribute('aria-hidden', 'true');
+            el.removeAttribute('aria-label');
+          }
           let scale, opacity, z;
           if (abs === 0)      { scale = 1;    opacity = 1;    z = 10; }
           else if (abs === 1) { scale = 0.78; opacity = 0.55; z = 5; }
@@ -345,14 +395,40 @@
       function next() { goTo(current + 1); }
       function prev() { goTo(current - 1); }
 
-      function start() { stop(); timer = setInterval(next, 4000); }
+      function start() {
+        stop();
+        if (!paused && !hovered && !focusedInside) timer = setInterval(next, 4000);
+      }
       function stop() { clearInterval(timer); }
-      function restart() { stop(); start(); }
+      function restart() { start(); }
+
+      function updatePauseButton() {
+        pauseBtn.setAttribute('aria-label', paused ? 'Spustit prezentaci' : 'Pozastavit prezentaci');
+        pauseBtn.querySelector('ion-icon').setAttribute('name', paused ? 'play-outline' : 'pause-outline');
+      }
+      pauseBtn.addEventListener('click', () => {
+        paused = !paused;
+        updatePauseButton();
+        start();
+      });
 
       document.getElementById('carousel-prev').addEventListener('click', () => { prev(); restart(); });
       document.getElementById('carousel-next').addEventListener('click', () => { next(); restart(); });
-      carouselEl.addEventListener('mouseenter', stop);
-      carouselEl.addEventListener('mouseleave', start);
+      carouselEl.addEventListener('mouseenter', () => { hovered = true; stop(); });
+      carouselEl.addEventListener('mouseleave', () => { hovered = false; start(); });
+      // Klávesnice v galerii (focus na šipkách nebo fotce) posun taky zastaví.
+      // Jen focus z klávesnice (:focus-visible) — klik myší na šipku taky
+      // dává focus, ale posun má pak dál běžet jako dřív.
+      carouselEl.addEventListener('focusin', (e) => {
+        if (!e.target.matches(':focus-visible')) return;
+        focusedInside = true;
+        stop();
+      });
+      carouselEl.addEventListener('focusout', (e) => {
+        if (carouselEl.contains(e.relatedTarget)) return;
+        focusedInside = false;
+        start();
+      });
       window.addEventListener('resize', render);
       document.addEventListener('visibilitychange', () => {
         // A backgrounded tab throttles setInterval; without this, coming back
@@ -361,6 +437,7 @@
         if (!document.hidden) restart();
       });
 
+      updatePauseButton();
       render();
       start();
     })();

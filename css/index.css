@@ -218,11 +218,18 @@
   background: var(--gray);
   cursor: pointer;
   padding: 0;
+  border: 0;
+  display: block;
+  color: inherit;
+  font: inherit;
   transform: translate(-50%, -50%) translateX(var(--x, 0px)) scale(var(--s, 1));
   transition: transform 0.6s cubic-bezier(.4,0,.2,1), opacity 0.5s ease;
   box-shadow: 0 12px 40px rgba(0,0,0,0.4);
 }
 .carousel-slide img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.carousel-slide picture { display: block; width: 100%; height: 100%; }
+.carousel-slide:focus-visible { outline: 3px solid var(--hot-orange); outline-offset: 3px; }
+.gallery-nav:focus-visible { outline: 2px solid var(--hot-orange); outline-offset: 2px; }
 .gallery-nav {
   position: absolute;
   top: 50%;
@@ -245,19 +252,30 @@
 .gallery-nav:hover { border-color: var(--hot-orange); color: var(--hot-orange); }
 .gallery-nav.prev { left: 8px; }
 .gallery-nav.next { right: 8px; }
+/* Pozastavení automatického posunu — dole uprostřed, menší než šipky. */
+.gallery-nav.pause { top: auto; bottom: 8px; left: 50%; transform: translateX(-50%); width: 36px; height: 36px; font-size: 1rem; }
 @media (max-width: 480px) { .gallery-nav { width: 36px; height: 36px; font-size: 1.1rem; } }
 
+/* <dialog> má od prohlížeče rámeček, okraje a omezenou velikost —
+   tady přes celou obrazovku jako dřív. Zavřený dialog skryje prohlížeč. */
 .gallery-lightbox {
-  display: none;
   position: fixed;
   inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  color: inherit;
   background: rgba(0,0,0,0.92);
-  z-index: 300;
   align-items: center;
   justify-content: center;
   padding: 60px 24px;
 }
-.gallery-lightbox.open { display: flex; }
+.gallery-lightbox[open] { display: flex; }
+.gallery-lightbox:focus { outline: none; }
+.gallery-lightbox::backdrop { background: transparent; }
 .gallery-lightbox img { max-width: 100%; max-height: 100%; border-radius: 10px; display: block; }
 .gallery-lightbox-close {
   position: absolute;
@@ -277,6 +295,7 @@
 }
 .gallery-lightbox-close ion-icon { display: block; }
 .gallery-lightbox-close:hover { border-color: var(--hot-orange); color: var(--hot-orange); }
+.gallery-lightbox-close:focus-visible { outline: 2px solid var(--hot-orange); outline-offset: 2px; }
 
 /* Tlačítko registrace v oranžovém banneru dole — černé, ať na oranžové vynikne. */
 .cta-banner-btn {
