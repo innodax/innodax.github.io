@@ -1,3 +1,8 @@
+/* Místo pro posuvník vždy rezervované: jinak dlouhé záložky (Údaje,
+   Přihláška) posuvník mají a krátké (Program, Platba) ne, a obsah při
+   přepínání poskočí / změní šířku. Na mobilu (překryvné posuvníky) bez efektu. */
+html { scrollbar-gutter: stable; }
+
 .profil-section { padding-top: calc(var(--nav-height) + 32px); }
 .profil-status { max-width: 560px; }
 .profil-status p { color: var(--light-gray); }
