@@ -147,10 +147,21 @@ function setupFilledState(root) {
   return () => fields.forEach(sync);
 }
 
-// Telefon chceme bez mezer — všechno kromě číslic rovnou při psaní
-// odstraníme, ať uživatel nemusí sám přemýšlet nad formátem.
-function setupDigitsOnly(input) {
+// Telefon: 9 číslic bez předvolby. Při psaní i vložení (často zkopírované
+// z kontaktů jako „+420 601 234 567“) odstraníme mezery a ostatní znaky
+// a uříznutou předvolbu přepneme ve výběru vedle. Pole proto NESMÍ mít
+// maxlength — prohlížeč by vložený text usekl dřív, než ho tady vyčistíme
+// („601 234 567“ → „6012345“). Délku hlídá až tahle funkce.
+function setupPhoneInput(input, prefixSelect) {
   input.addEventListener('input', () => {
-    input.value = input.value.replace(/\D/g, '');
+    let value = input.value.replace(/[^\d+]/g, '');
+    // +420…, 00420… nebo 420… s 9 číslicemi za předvolbou
+    const match = value.match(/^(?:\+|00)?(42[01])(?=\d{9}$)/) || value.match(/^(?:\+|00)(42[01])/);
+    if (match) {
+      value = value.slice(match[0].length);
+      prefixSelect.value = '+' + match[1];
+    }
+    value = value.replace(/\D/g, '').slice(0, 9);
+    if (value !== input.value) input.value = value;
   });
 }

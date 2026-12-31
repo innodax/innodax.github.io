@@ -13,7 +13,7 @@ supabaseClient.auth.getSession().then(({ data: { session } }) => {
   if (session) window.location.replace('/profil');
 });
 
-setupDigitsOnly(form.phone_number);
+setupPhoneInput(form.phone_number, form.phone_prefix);
 setupFilledState(form);
 setupTeamSection(form, teamSection, 'pozdeji');
 

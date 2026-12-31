@@ -14,9 +14,11 @@
 #team-mode-section { display: flex; flex-direction: column; gap: 18px; }
 #team-mode-section[hidden] { display: none; }
 
-.team-rename-wrap { display: flex; gap: 8px; margin-top: 14px; }
+/* Na úzkém mobilu se tlačítko zalomí pod pole (jinak stránka přetékala). */
+.team-rename-wrap { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .team-input {
-  flex: 1;
+  flex: 1 1 180px;
+  min-width: 0;
   border: 1px solid var(--evil-gray);
   border-radius: 8px;
   padding: 9px 12px;

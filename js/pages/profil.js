@@ -17,7 +17,7 @@ const loadErrorEl = document.getElementById('load-error');
 // Oranžový rámeček vyplněných polí napříč všemi formuláři na stránce
 // (přihláška i nastavení účtu).
 const syncFilledFields = setupFilledState(document);
-setupDigitsOnly(document.getElementById('profile-phone-number'));
+setupPhoneInput(document.getElementById('profile-phone-number'), document.getElementById('profile-phone-prefix'));
 
 const teamModeSection = document.getElementById('team-mode-section');
 const updateTeamSection = setupTeamSection(form, teamModeSection, 'sam');
@@ -213,8 +213,16 @@ async function loadAndRender() {
       teamCard.hidden = true;
     }
   } else {
+    // Žádná přihláška (třeba právě zrušená): formulář vyprázdnit a kartu
+    // týmu schovat — tým mohl zaniknout a jeho kód už neplatí.
     keepOption.hidden = true;
+    teamCard.hidden = true;
+    form.category.value = '';
+    form.experience.value = '';
+    form.note.value = '';
     form.team_mode.value = 'sam';
+    form.team_name.value = '';
+    form.invite_code.value = '';
     form.interested_in_food.checked = false;
     form.interested_in_sleepover.checked = false;
     paymentStatusEl.textContent = 'Zatím nemáte vyplněnou přihlášku na turnaj.';
