@@ -96,7 +96,7 @@ function showSignUpError(error) {
 // i rada pro ty, kdo se registrovali už dřív, a tlačítko pro nové odeslání.
 function showRegistrationDone(email) {
   document.getElementById('reg-done-email').textContent = email;
-  document.getElementById('reg-done-forgot').href = '/zapomenute-heslo?email=' + encodeURIComponent(email);
+  document.getElementById('reg-done-forgot').addEventListener('click', () => rememberEmailForNextPage(email));
   const resendBtn = document.getElementById('reg-done-resend');
   const resendMessageEl = document.getElementById('reg-done-message');
   // Supabase se zapnutou captchou ji chce i u opakovaného odeslání.
@@ -127,6 +127,9 @@ function showRegistrationDone(email) {
   });
   form.hidden = true;
   document.getElementById('reg-done').hidden = false;
+  // Focus na nadpis potvrzení: odeslané tlačítko zmizelo s formulářem
+  // (klávesnice by začínala od začátku stránky) a čtečka potvrzení oznámí.
+  document.getElementById('reg-done-heading').focus({ preventScroll: true });
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 

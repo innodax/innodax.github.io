@@ -54,14 +54,24 @@ function el(tag, text, className) {
   return node;
 }
 
+// Hledání bez ohledu na diakritiku a velikost písmen („Novak“ najde
+// „Novák“). Porovnává se i bez mezer, aby „601 234 567“ (jak číslo ukazuje
+// tabulka) našlo uložené „+420601234567“.
+function normalizeSearch(value) {
+  return (value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
 function filteredRegistrations() {
-  const q = searchEl.value.trim().toLowerCase();
+  const q = normalizeSearch(searchEl.value.trim());
+  const qCompact = q.replace(/\s+/g, '');
   return registrations.filter((r) => {
     if (categoryEl.value && r.category !== categoryEl.value) return false;
     if (paymentEl.value && r.payment_status !== paymentEl.value) return false;
     if (!q) return true;
-    return [fullName(r), r.email, r.phone, r.team_name, r.note]
-      .some((v) => (v || '').toLowerCase().includes(q));
+    return [fullName(r), r.email, r.phone, r.team_name, r.note].some((v) => {
+      const text = normalizeSearch(v);
+      return text.includes(q) || (qCompact && text.replace(/\s+/g, '').includes(qCompact));
+    });
   });
 }
 
@@ -115,7 +125,11 @@ function renderRows() {
     const payBtn = el('button', PAYMENT_LABELS[r.payment_status], 'org-pay ' + r.payment_status);
     payBtn.type = 'button';
     payBtn.title = 'Kliknutím přepnete stav platby';
-    payBtn.addEventListener('click', () => togglePayment(r, payBtn));
+    payBtn.dataset.regId = r.registration_id;
+    // Ukládá se zrovna (tabulka se překreslila třeba při psaní do hledání):
+    // tlačítko zůstane zablokované, jinak by druhý klik platbu vrátil.
+    payBtn.disabled = savingPayments.has(r.registration_id);
+    payBtn.addEventListener('click', () => togglePayment(r));
     payTd.appendChild(payBtn);
     tr.appendChild(payTd);
 
@@ -225,16 +239,27 @@ function renderAll() {
   renderTeams();
 }
 
+// Záznamy, jejichž platba se právě ukládá (registration_id).
+const savingPayments = new Set();
+
+// Aktuální tlačítko platby v tabulce — během ukládání se tabulka mohla
+// překreslit (hledání, filtr) a původní tlačítko už v ní není.
+function paymentButton(r) {
+  return [...rowsEl.querySelectorAll('.org-pay')].find((b) => b.dataset.regId === r.registration_id) || null;
+}
+
 // Chyba se ukáže přímo u tlačítka v řádku (hláška nahoře nad statistikami
 // by u dlouhé tabulky byla mimo obrazovku). Po úspěchu se mění jen tohle
 // tlačítko, ne celá tabulka — focus klávesnice zůstane, kde byl.
-async function togglePayment(r, btn) {
-  const cell = btn.parentElement;
-  cell.querySelector('.org-row-error')?.remove();
+async function togglePayment(r) {
+  if (savingPayments.has(r.registration_id)) return;
+  const btn = paymentButton(r);
+  btn?.parentElement.querySelector('.org-row-error')?.remove();
   const next = r.payment_status === 'paid' ? 'unpaid' : 'paid';
   // Vypnuté tlačítko prohlížeč odfokusuje — po uložení focus vrátíme.
-  const hadFocus = document.activeElement === btn;
-  btn.disabled = true;
+  const hadFocus = !!btn && document.activeElement === btn;
+  savingPayments.add(r.registration_id);
+  if (btn) btn.disabled = true;
   let error;
   try {
     ({ error } = await supabaseClient.rpc('organizer_set_payment_status', {
@@ -244,18 +269,22 @@ async function togglePayment(r, btn) {
   } catch (err) {
     error = err;
   }
-  btn.disabled = false;
+  savingPayments.delete(r.registration_id);
+  if (!error) r.payment_status = next;
+  const current = paymentButton(r); // řádek může být mezitím vykreslený znovu
+  if (current) {
+    current.disabled = false;
+    current.textContent = PAYMENT_LABELS[r.payment_status];
+    current.className = 'org-pay ' + r.payment_status;
+  }
   if (error) {
     const msg = el('span', 'Neuloženo. ' + translateDbError(error), 'org-row-error');
     msg.setAttribute('role', 'alert');
-    cell.appendChild(msg);
-    btn.focus();
+    current?.parentElement.appendChild(msg);
+    current?.focus();
     return;
   }
-  r.payment_status = next;
-  btn.textContent = PAYMENT_LABELS[next];
-  btn.className = 'org-pay ' + next;
-  if (hadFocus) btn.focus();
+  if (hadFocus && current && (document.activeElement === document.body || !document.activeElement)) current.focus();
   renderStats();
 }
 
@@ -328,7 +357,7 @@ function exportIncompleteCsv() {
 }
 
 function exportCsv() {
-  const header = ['Jméno', 'Příjmení', 'E-mail', 'Telefon', 'Kategorie', 'Tým', 'Kapitán', 'Zkušenosti', 'Zájem o stravu', 'Zájem o přespání', 'Poznámka', 'Platba', 'Registrováno'];
+  const header = ['Jméno', 'Příjmení', 'E-mail', 'Telefon', 'Kategorie', 'Tým', 'Kapitán', 'Zkušenosti', 'Strava (objednaná)', 'Zájem o přespání', 'Poznámka', 'Platba', 'Registrováno'];
   const lines = filteredRegistrations().map((r) => [
     r.first_name,
     r.last_name,

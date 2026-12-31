@@ -22,6 +22,11 @@
 /* Cíl skoku má tabindex="-1" jen kvůli focusu — rámeček kolem celé
    stránky by mátl. */
 main:focus { outline: none; }
+/* Nadpisy a hlášky, na které skript přesune focus po odeslání formuláře
+   (tabindex="-1"), bez rámečku — jen aby je čtečka oznámila. */
+h1[tabindex="-1"]:focus,
+h2[tabindex="-1"]:focus,
+.form-message[tabindex="-1"]:focus { outline: none; }
 
 /* Text jen pro čtečky obrazovky (např. popisek pole, které má vizuálně
    jasný kontext). Neviditelný, ale nezmizí z přístupnosti jako hidden. */
@@ -50,6 +55,9 @@ main:focus { outline: none; }
      text moc tmavý (kontrast 2,7 : 1, minimum je 4,5 : 1) — zůstává jen na
      čáry a rámečky. #8f8f8f má na tmavém pozadí 4,9 : 1. */
   --muted-gray: #8f8f8f;
+  /* Rámečky polí formulářů: WCAG chce u ovládacích prvků kontrast aspoň
+     3 : 1 vůči okolí. --evil-gray (#666) má jen 2,7 : 1, #808080 má 4 : 1. */
+  --field-border: #808080;
   /* Chyby a nevratné akce: text/rámeček, pozadí a rámeček hlášky. */
   --error-red: #ff9a9a;
   --error-bg: rgba(220,60,60,0.12);
@@ -60,7 +68,9 @@ main:focus { outline: none; }
   --section-pad: 88px 24px;
 }
 
-html { font-size: 18px; scroll-behavior: smooth; }
+/* scroll-padding-top: prvek, na který se přesune focus (Tab, Shift+Tab)
+   nebo odkaz s #, neskončí schovaný pod pevným horním menu. */
+html { font-size: 18px; scroll-behavior: smooth; scroll-padding-top: calc(var(--nav-height) + 12px); }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
@@ -603,10 +613,12 @@ footer {
 /* ─── FORM (shared base for login/registration/profile forms) ─── */
 .form-group { display: flex; flex-direction: column; gap: 6px; }
 .form-group label { font-size: 0.85rem; font-weight: 600; color: var(--light-gray); }
+/* Výchozí šedá prohlížeče má na tmavém poli kontrast jen ~3,5 : 1. */
+.form-group ::placeholder { color: var(--muted-gray); opacity: 1; }
 .form-group input:not([type="checkbox"]):not([type="radio"]),
 .form-group select,
 .form-group textarea {
-  border: 1px solid var(--evil-gray);
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   padding: 11px 14px;
   color: var(--white);

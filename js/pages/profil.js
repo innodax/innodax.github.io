@@ -84,7 +84,7 @@ async function loadTeamMembers(isCaptain) {
           FormErrors.form(teamMessageEl, translateDbError(rpcError));
           return;
         }
-        await loadAndRender();
+        await loadAndRender({ keepForm: true });
         FormErrors.success(teamMessageEl, 'Kapitánem je teď ' + name + '.');
       }));
 
@@ -99,7 +99,7 @@ async function loadTeamMembers(isCaptain) {
           return;
         }
         // Databáze po odebrání vygeneruje nový kód týmu — načíst ho znovu.
-        await loadAndRender();
+        await loadAndRender({ keepForm: true });
         FormErrors.success(teamMessageEl, name + ' už není v týmu. Kód týmu se změnil, nový je výše.');
       }));
 
@@ -131,6 +131,10 @@ function showLoadError(error) {
   // Přihlášení skončilo dřív, než se stránka načetla — formulář ještě nikdo
   // nevyplnil, takže rovnou na přihlášení.
   if (isSessionExpiredError(error)) {
+    // Uloženou session nejdřív smazat: server ji odmítl, ale /prihlaseni
+    // by ji měl za platnou a poslal uživatele zpátky sem — pořád dokola
+    // (např. při opožděných hodinách v zařízení).
+    clearLocalSession();
     window.location.replace('/prihlaseni');
     return false;
   }
@@ -148,7 +152,10 @@ function showLoadError(error) {
 }
 
 // Vrací false, když se data nepodařilo načíst (formulář pak zůstane skrytý).
-async function loadAndRender() {
+// keepForm: po akci v týmu (přejmenování, odebrání, předání kapitánství)
+// překreslit jen kartu týmu — přihláška se nezměnila a rozepsané, ještě
+// neuložené údaje ve formuláři (poznámka, strava…) nesmí zmizet.
+async function loadAndRender({ keepForm = false } = {}) {
   const { data: profile, error: profileError } = await supabaseClient
     .from('profiles')
     .select('first_name, last_name, phone')
@@ -161,6 +168,8 @@ async function loadAndRender() {
   // obnovení (po uložení přihlášky, akci v týmu…) by přepsalo, co má
   // uživatel v těch polích rozepsané a ještě neuložené.
   if (profile && !accountFieldsFilled) {
+    document.getElementById('profile-firstname').value = profile.first_name || '';
+    document.getElementById('profile-lastname').value = profile.last_name || '';
     const knownPrefixes = ['+420', '+421'];
     const matchedPrefix = knownPrefixes.find((p) => profile.phone?.startsWith(p));
     if (matchedPrefix) {
@@ -185,16 +194,18 @@ async function loadAndRender() {
   const keepOption = document.getElementById('keep-team-option');
 
   if (registration) {
-    form.category.value = registration.category || '';
-    form.experience.value = registration.experience || '';
-    form.interested_in_food.checked = !!registration.interested_in_food;
-    form.interested_in_sleepover.checked = !!registration.interested_in_sleepover;
-    form.note.value = registration.note || '';
+    if (!keepForm) {
+      form.category.value = registration.category || '';
+      form.experience.value = registration.experience || '';
+      form.interested_in_food.checked = !!registration.interested_in_food;
+      form.interested_in_sleepover.checked = !!registration.interested_in_sleepover;
+      form.note.value = registration.note || '';
+    }
     paymentStatusEl.textContent = registration.payment_status === 'paid' ? 'Zaplaceno' : 'Nezaplaceno (platba na místě v hotovosti)';
 
     if (registration.teams) {
       keepOption.hidden = false;
-      form.team_mode.value = 'ponechat';
+      if (!keepForm) form.team_mode.value = 'ponechat';
       teamCard.hidden = false;
       const isCaptain = registration.teams.created_by === currentUser.id;
 
@@ -435,7 +446,7 @@ document.getElementById('team-rename-btn').addEventListener('click', async () =>
     FormErrors.form(teamMessageEl, translateDbError(error));
     return;
   }
-  await loadAndRender();
+  await loadAndRender({ keepForm: true });
   FormErrors.success(teamMessageEl, 'Tým byl přejmenován.');
 });
 
@@ -463,6 +474,39 @@ document.getElementById('delete-account-btn').addEventListener('click', async ()
 document.getElementById('logout-btn').addEventListener('click', async () => {
   await signOutAndClear();
   window.location.href = '/';
+});
+
+const nameForm = document.getElementById('name-form');
+const nameMessageEl = document.getElementById('name-message');
+nameForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  FormErrors.clear(nameForm, nameMessageEl);
+  const firstInput = document.getElementById('profile-firstname');
+  const lastInput = document.getElementById('profile-lastname');
+  const firstName = firstInput.value.trim();
+  const lastName = lastInput.value.trim();
+  if (!firstName) FormErrors.field(firstInput, 'Zadejte jméno.');
+  else validateMaxLength(firstInput, FIELD_LIMITS.name, 'Jméno');
+  if (!lastName) FormErrors.field(lastInput, 'Zadejte příjmení.');
+  else validateMaxLength(lastInput, FIELD_LIMITS.name, 'Příjmení');
+  if (FormErrors.focusFirst(nameForm)) return;
+
+  const btn = document.getElementById('name-submit-btn');
+  FormErrors.busy(btn, true);
+  const { error } = await supabaseClient
+    .from('profiles')
+    .update({ first_name: firstName, last_name: lastName })
+    .eq('id', currentUser.id);
+  FormErrors.busy(btn, false);
+
+  if (error) {
+    FormErrors.form(nameMessageEl, translateDbError(error));
+    return;
+  }
+  firstInput.value = firstName;
+  lastInput.value = lastName;
+  headingEl.textContent = 'Ahoj, ' + firstName + '!';
+  FormErrors.success(nameMessageEl, 'Jméno bylo změněno.');
 });
 
 const phoneForm = document.getElementById('phone-form');

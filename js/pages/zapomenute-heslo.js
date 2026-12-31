@@ -5,8 +5,12 @@ const subtitleEl = document.getElementById('subtitle');
 const submitBtn = document.getElementById('submit-btn');
 const captcha = setupCaptcha(document.getElementById('captcha'));
 
-// E-mail předvyplněný z přihlašovací stránky (?email=…).
-const prefill = new URLSearchParams(window.location.search).get('email');
+// E-mail předvyplněný z přihlášení nebo registrace (sessionStorage).
+// Starší odkazy s ?email=… v adrese se ještě přečtou a adresa se hned
+// vyčistí, ať e-mail nezůstane v historii.
+const urlEmail = new URLSearchParams(window.location.search).get('email');
+if (urlEmail) history.replaceState(null, '', window.location.pathname);
+const prefill = takeRememberedEmail() || urlEmail;
 if (prefill) form.email.value = prefill;
 
 form.addEventListener('submit', async (e) => {
@@ -44,4 +48,8 @@ form.addEventListener('submit', async (e) => {
   form.hidden = true;
   subtitleEl.textContent = '';
   FormErrors.success(messageEl, 'Pokud je e-mail zaregistrovaný, poslali jsme na něj odkaz pro obnovení hesla. Zkontrolujte i složku se spamem.');
+  // Odeslané tlačítko zmizelo s formulářem — focus na potvrzení, ať
+  // klávesnice nezačíná od začátku stránky a čtečka zprávu oznámí.
+  messageEl.tabIndex = -1;
+  messageEl.focus();
 });

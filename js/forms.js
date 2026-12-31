@@ -118,6 +118,31 @@ const FormErrors = (() => {
   return { field, clearField, form, success, clear, focusFirst, shake, busy };
 })();
 
+// Předvyplnění e-mailu na stránce zapomenutého hesla. E-mail se předává
+// přes sessionStorage, ne v adrese (?email=…) — z adresy by zůstal
+// v historii prohlížeče a v přístupovém logu hostingu.
+const PREFILL_EMAIL_KEY = 'prefill-email';
+
+function rememberEmailForNextPage(email) {
+  try {
+    if (email) sessionStorage.setItem(PREFILL_EMAIL_KEY, email);
+    else sessionStorage.removeItem(PREFILL_EMAIL_KEY);
+  } catch {
+    // sessionStorage nedostupné — e-mail se jen nepředvyplní
+  }
+}
+
+// Vrátí předaný e-mail a hned ho smaže (předvyplní se jen jednou).
+function takeRememberedEmail() {
+  try {
+    const email = sessionStorage.getItem(PREFILL_EMAIL_KEY);
+    sessionStorage.removeItem(PREFILL_EMAIL_KEY);
+    return email;
+  } catch {
+    return null;
+  }
+}
+
 // Kontrola pole s e-mailem; při chybě ukáže hlášku u pole a vrátí false.
 function validateEmailField(input) {
   const email = input.value.trim();

@@ -7,15 +7,11 @@ const loginBox = document.querySelector('.login-box');
 // Captcha pro přihlášení i opakované odeslání potvrzovacího e-mailu.
 const captcha = setupCaptcha(document.getElementById('captcha'));
 
-function forgotUrl() {
-  const email = form.email.value.trim();
-  return '/zapomenute-heslo' + (email ? '?email=' + encodeURIComponent(email) : '');
-}
-
 // Vyplněný e-mail se předá na stránku zapomenutého hesla, ať ho uživatel
-// nemusí psát znovu.
-const forgotLink = document.getElementById('forgot-link');
-forgotLink.addEventListener('click', () => { forgotLink.href = forgotUrl(); });
+// nemusí psát znovu (přes sessionStorage, ne v adrese — viz js/forms.js).
+document.getElementById('forgot-link').addEventListener('click', () => {
+  rememberEmailForNextPage(form.email.value.trim());
+});
 
 function validate() {
   validateEmailField(form.email);

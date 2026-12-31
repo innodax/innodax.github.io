@@ -41,14 +41,24 @@ ErrorDocument 404 /404.html
   # Staré adresy s .html přesměrovat natrvalo na čisté (záložky, Google).
   # THE_REQUEST = původní požadavek z prohlížeče, takže se to nezacyklí
   # s interním přepisem níže.
+  # Přesměrování míří rovnou na https:// — Apache za proxy jinak skládá
+  # adresu s http:// a prohlížeč by udělal zbytečnou zastávku přes HTTP.
   RewriteCond %{THE_REQUEST} \s/+index\.html[\s?]
-  RewriteRule ^ / [R=301,L]
+  RewriteRule ^ https://%{HTTP_HOST}/ [R=301,L]
   RewriteCond %{THE_REQUEST} \s/+([^\s?]+?)\.html[\s?]
-  RewriteRule ^ /%1 [R=301,L]
+  RewriteRule ^ https://%{HTTP_HOST}/%1 [R=301,L]
 
-  # /registrace → interně registrace.html (adresa v prohlížeči zůstane bez .html)
+  # Lomítko na konci (/turnaj/) → adresa bez něj. Skutečné složky (img/…)
+  # se nechávají být.
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^(.+)/$ https://%{HTTP_HOST}/$1 [R=301,L]
+
+  # /registrace → interně registrace.html (adresa v prohlížeči zůstane bez .html).
+  # Jen jednoúrovňové adresy bez tečky: u /turnaj/neco by %{REQUEST_FILENAME}
+  # ukazoval na turnaj, podmínka by prošla a přepis na turnaj/neco.html by se
+  # opakoval dokola (chyba 500). Takové adresy skončí jako 404.
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
   RewriteCond %{REQUEST_FILENAME}.html -f
-  RewriteRule ^(.+)$ $1.html [L]
+  RewriteRule ^([^/.]+)$ $1.html [L]
 </IfModule>

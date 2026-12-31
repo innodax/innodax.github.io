@@ -96,9 +96,7 @@
   .h-card { flex: 1; }
 }
 
-#sec-jak-funguje, #sec-pro-koho, #sec-herni-system, #sec-prubeh-kol {
-  scroll-margin-top: calc(var(--nav-height) + 12px);
-}
+/* Odsazení kotev pod menu dává scroll-padding-top na <html> (style.css). */
 
 
 .story-block {

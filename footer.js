@@ -17,7 +17,7 @@
     </div>
     <div class="footer-contact">
       <a href="mailto:fokusroll@email.cz"><ion-icon name="mail-outline"></ion-icon> fokusroll@email.cz</a>
-      <a href="tel:608340428"><ion-icon name="call-outline"></ion-icon> 608 340 428</a>
+      <a href="tel:+420608340428"><ion-icon name="call-outline"></ion-icon> 608 340 428</a>
       <a href="https://discord.com/invite/GcmkcQakXZ" target="_blank" rel="noopener"><ion-icon name="logo-discord"></ion-icon> Discord</a>
     </div>
     <div class="footer-legal">

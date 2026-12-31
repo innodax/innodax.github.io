@@ -139,6 +139,21 @@
         <div class="card profil-card">
           <h2 class="card-label"><ion-icon name="settings-outline"></ion-icon> Nastavení účtu</h2>
 
+          <form id="name-form" class="account-subform" novalidate>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="profile-firstname">Jméno</label>
+                <input type="text" id="profile-firstname" name="profile-firstname" autocomplete="given-name" maxlength="100" required />
+              </div>
+              <div class="form-group">
+                <label for="profile-lastname">Příjmení</label>
+                <input type="text" id="profile-lastname" name="profile-lastname" autocomplete="family-name" maxlength="100" required />
+              </div>
+            </div>
+            <div id="name-message" class="form-message"></div>
+            <button type="submit" class="btn-secondary" id="name-submit-btn"><span class="btn-label">Změnit jméno</span></button>
+          </form>
+
           <form id="phone-form" class="account-subform" novalidate>
             <div class="form-group">
               <label for="profile-phone-number">Telefon</label>

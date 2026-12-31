@@ -109,11 +109,13 @@ function translateAuthError(error) {
 const SESSION_EXPIRED_MESSAGE = 'Vaše přihlášení vypršelo. Přihlaste se prosím znovu.';
 
 // Kódy chyb, které znamenají neplatné/chybějící přihlášení: PostgREST
-// (PGRST301/303 = neplatný/prošlý JWT; 42501 = požadavek bez přihlášení
-// narazil na chybějící právo — přihlášený uživatel má práva na vše, co
-// stránky volají), Supabase Auth (session_not_found…).
+// (PGRST301/303 = neplatný/prošlý JWT), Supabase Auth (session_not_found…).
+// 42501 (chybějící právo) jen bez uložené session — to je požadavek, který
+// po ztrátě přihlášení odešel jako anonymní. S uloženou session je to
+// skutečná chyba oprávnění v DB a „přihlaste se znovu“ by nepomohlo
+// (profil ↔ přihlášení by se přesměrovávaly pořád dokola).
 const SESSION_ERROR_CODES = [
-  'PGRST301', 'PGRST303', '42501',
+  'PGRST301', 'PGRST303',
   'session_not_found', 'session_expired', 'refresh_token_not_found',
   'refresh_token_already_used', 'bad_jwt', 'no_authorization',
 ];
@@ -122,7 +124,24 @@ let sessionUserId = null; // nastaví requireSession() — jen stránky s účte
 let signingOut = false;
 let sessionBannerEl = null;
 
+function hasLocalSession() {
+  try {
+    return !!localStorage.getItem(supabaseClient.auth.storageKey);
+  } catch {
+    return false;
+  }
+}
+
+// Smaže přihlášení jen z tohoto prohlížeče (bez dotazu na server).
+function clearLocalSession() {
+  const key = supabaseClient.auth.storageKey;
+  try {
+    [key, key + '-user', key + '-code-verifier', ORGANIZER_FLAG_KEY].forEach((k) => localStorage.removeItem(k));
+  } catch { /* localStorage nedostupné */ }
+}
+
 function isSessionExpiredError(error) {
+  if (error?.code === '42501') return !hasLocalSession();
   return error?.name === 'AuthSessionMissingError'
     || SESSION_ERROR_CODES.includes(error?.code)
     || /JWT expired/i.test(error?.message || '');
@@ -140,6 +159,9 @@ function showSessionExpired() {
   link.target = '_blank';
   link.rel = 'noopener';
   link.textContent = 'Přihlaste se v novém panelu';
+  // Pruh mohl zůstat skrytý po předchozím „Jste znovu přihlášeni“.
+  sessionBannerEl.hidden = false;
+  sessionBannerEl.setAttribute('role', 'alert');
   sessionBannerEl.className = 'session-banner';
   sessionBannerEl.replaceChildren(
     'Vaše přihlášení vypršelo. ', link,
@@ -259,9 +281,6 @@ async function signOutAndClear() {
   }
   if (error) {
     console.error(error);
-    const key = supabaseClient.auth.storageKey;
-    try {
-      [key, key + '-user', key + '-code-verifier'].forEach((k) => localStorage.removeItem(k));
-    } catch { /* viz výše */ }
+    clearLocalSession();
   }
 }
