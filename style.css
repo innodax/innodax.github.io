@@ -81,6 +81,11 @@ body {
   color: var(--white);
   line-height: 1.6;
 }
+/* Patička vždy u spodního okraje: tělo aspoň na výšku okna a obsah (main)
+   vyplní volné místo, i když je stránka krátká. Lišta, menu na mobilu
+   a odkaz „Přeskočit na obsah“ jsou mimo tok (fixed/absolute). */
+body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+main { flex: 1 0 auto; }
 
 .container { max-width: var(--max-w); margin: 0 auto; padding: 0 24px; }
 
