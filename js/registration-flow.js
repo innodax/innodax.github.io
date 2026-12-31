@@ -29,6 +29,24 @@ function getPendingRegistration(user) {
   return pending && typeof pending === 'object' ? pending : null;
 }
 
+// Rozpracovaná přihláška z registrace se smí odeslat jen tehdy, když
+// přihláška na tento ročník ještě neexistuje. Jinak už jednou prošla
+// (jen se ji nepodařilo smazat z metadat) a nové odeslání by přepsalo
+// pozdější úpravy z profilu. Vrací true/false, při chybě null.
+async function hasTournamentRegistration(userId) {
+  const { data, error } = await supabaseClient
+    .from('tournament_registrations')
+    .select('id')
+    .eq('profile_id', userId)
+    .eq('event_year', EVENT_YEAR)
+    .maybeSingle();
+  if (error) {
+    console.error(error);
+    return null;
+  }
+  return !!data;
+}
+
 // Volat až POTÉ, co completeTournamentRegistration() skutečně uspěje —
 // jinak by se při chybě (např. překlep v kódu týmu) rozpracovaná přihláška
 // ztratila, aniž by se to uživatel dozvěděl.

@@ -31,6 +31,8 @@
 .org-toolbar .org-search { flex: 1 1 260px; }
 .org-toolbar-actions { display: flex; gap: 8px; margin-left: auto; }
 .org-toolbar-actions button { align-items: center; gap: 6px; padding: 11px 18px; font-size: 0.9rem; margin-top: 0; }
+/* Obnovit: ikona i text v .btn-label (kvůli spinneru FormErrors.busy). */
+.org-toolbar-actions .btn-label { display: inline-flex; align-items: center; gap: 6px; }
 .org-count { margin: 14px 0 10px; font-size: 0.85rem; color: var(--light-gray); }
 
 /* ── Tabulka ── */

@@ -88,8 +88,10 @@ async function afterLogin(user) {
   if (pending) {
     subtitleEl.textContent = 'Dokončuji přihlášku na turnaj…';
     try {
-      await completeTournamentRegistration(pending);
-      await clearPendingRegistration();
+      const exists = await hasTournamentRegistration(user.id);
+      // null = nepodařilo se ověřit → nic neodesílat, profil to zkusí znovu.
+      if (exists === false) await completeTournamentRegistration(pending);
+      if (exists !== null) await clearPendingRegistration();
     } catch (err) {
       // Necháváme v metadatech účtu — profil se o dokončení pokusí znovu
       // a případnou chybu tam uživateli ukáže, ať o rozpracovanou přihlášku

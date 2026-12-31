@@ -4,6 +4,25 @@
    formulář nebo karta zůstanou vidět. */
 [hidden] { display: none !important; }
 
+/* „Přeskočit na obsah“ (nav.js): mimo obrazovku, při focusu nad menu. */
+.skip-link {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 300;
+  padding: 10px 16px;
+  background: var(--black);
+  color: var(--white);
+  font-weight: 700;
+  border-radius: 8px;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+.skip-link:focus { transform: none; outline: 2px solid var(--hot-orange); outline-offset: 2px; }
+/* Cíl skoku má tabindex="-1" jen kvůli focusu — rámeček kolem celé
+   stránky by mátl. */
+main:focus { outline: none; }
+
 /* Text jen pro čtečky obrazovky (např. popisek pole, které má vizuálně
    jasný kontext). Neviditelný, ale nezmizí z přístupnosti jako hidden. */
 .visually-hidden {
@@ -465,14 +484,17 @@ footer {
 .toc-mobile-toggle:hover { color: var(--white); }
 .toc-toggle-chevron { transition: transform 0.2s; flex-shrink: 0; font-style: normal; }
 .toc-mobile-toggle[aria-expanded="true"] .toc-toggle-chevron { transform: rotate(180deg); }
+/* Sbalený seznam: visibility: hidden, aby Tab nechodil po neviditelných
+   odkazech. Při sbalování se skryje až po doběhnutí animace (delay). */
 .toc-mobile-list {
   list-style: none;
   overflow: hidden;
   max-height: 0;
   padding: 0 24px;
-  transition: max-height 0.28s ease, padding 0.28s;
+  visibility: hidden;
+  transition: max-height 0.28s ease, padding 0.28s, visibility 0s linear 0.28s;
 }
-.toc-mobile-list.open { max-height: 600px; padding: 4px 24px 16px; }
+.toc-mobile-list.open { max-height: 600px; padding: 4px 24px 16px; visibility: visible; transition-delay: 0s; }
 .toc-mobile-link {
   display: block;
   padding: 8px 0;

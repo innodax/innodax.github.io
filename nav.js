@@ -89,7 +89,10 @@ function authNavLinks() {
   </div>`
     : '';
 
+  // Odkaz „Přeskočit na obsah“: první prvek stránky pro Tab, viditelný jen
+  // při focusu. Vede na <main id="obsah" tabindex="-1"> každé stránky.
   const NAV_HTML = `
+<a href="#obsah" class="skip-link">Přeskočit na obsah</a>
 <nav class="nav" id="nav">
   <div class="nav-inner">
     <a href="/" class="nav-logo">

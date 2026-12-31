@@ -259,13 +259,26 @@ async function togglePayment(r, btn) {
   renderStats();
 }
 
+let loadingRegistrations = false;
+
 async function loadRegistrations() {
+  if (loadingRegistrations) return; // dvojklik na Obnovit = jeden dotaz
+  loadingRegistrations = true;
+  const reloadBtn = document.getElementById('reload-btn');
+  FormErrors.busy(reloadBtn, true);
+  // Při prvním načtení je tabulka prázdná — ať nevypadá jako „0 přihlášek“.
+  if (!registrations.length && !incompleteAccounts.length) {
+    document.getElementById('org-count').textContent = 'Načítám přihlášky…';
+  }
   const [regs, incomplete] = await Promise.all([
     supabaseClient.rpc('organizer_registrations', { p_event_year: EVENT_YEAR }),
     supabaseClient.rpc('organizer_incomplete_accounts', { p_event_year: EVENT_YEAR }),
   ]);
+  loadingRegistrations = false;
+  FormErrors.busy(reloadBtn, false);
   const error = regs.error || incomplete.error;
   if (error) {
+    if (!registrations.length) document.getElementById('org-count').textContent = '';
     FormErrors.form(messageEl, 'Přihlášky se nepodařilo načíst. ' + translateDbError(error));
     return;
   }

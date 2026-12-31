@@ -6,8 +6,8 @@
   <meta name="robots" content="noindex" />
   <!-- Přísná CSP: skripty jen z vlastní domény (knihovny jsou ve /vendor),
        spojení jen na náš Supabase projekt (adresa musí odpovídat js/supabase-config.js).
-       challenges.cloudflare.com = captcha Turnstile na registraci. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://pdwcchlnuagbgauunnqr.supabase.co wss://pdwcchlnuagbgauunnqr.supabase.co; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'" />
+       Captcha (challenges.cloudflare.com) tu není, stránka ji nepoužívá. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://pdwcchlnuagbgauunnqr.supabase.co wss://pdwcchlnuagbgauunnqr.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'" />
   <title>Můj profil – Fokus Roll</title>
   <link rel="icon" type="image/svg+xml" href="/img/logos/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -20,6 +20,8 @@
 <body>
 
   <div id="nav-placeholder"></div>
+
+  <main id="obsah" tabindex="-1">
 
   <header class="page-header">
     <div class="container">
@@ -189,6 +191,8 @@
       <button type="button" class="btn-secondary" id="logout-btn" style="margin-top:32px">Odhlásit se</button>
     </div>
   </section>
+
+  </main>
 
   <div id="footer-placeholder"></div>
 

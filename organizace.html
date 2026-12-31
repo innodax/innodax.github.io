@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <!-- Přísná CSP: skripty jen z vlastní domény (knihovny jsou ve /vendor),
        spojení jen na náš Supabase projekt (adresa musí odpovídat js/supabase-config.js).
-       challenges.cloudflare.com = captcha Turnstile na registraci. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://pdwcchlnuagbgauunnqr.supabase.co wss://pdwcchlnuagbgauunnqr.supabase.co; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'" />
+       Captcha (challenges.cloudflare.com) tu není, stránka ji nepoužívá. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://pdwcchlnuagbgauunnqr.supabase.co wss://pdwcchlnuagbgauunnqr.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'" />
   <meta name="robots" content="noindex" />
   <title>Přehled přihlášek – Fokus Roll</title>
   <link rel="icon" type="image/svg+xml" href="/img/logos/favicon.svg" />
@@ -20,6 +20,8 @@
 <body>
 
   <div id="nav-placeholder"></div>
+
+  <main id="obsah" tabindex="-1">
 
   <header class="page-header">
     <div class="container">
@@ -59,7 +61,7 @@
           </select>
         </div>
         <div class="org-toolbar-actions">
-          <button type="button" class="btn-secondary" id="reload-btn"><ion-icon name="refresh-outline"></ion-icon> Obnovit</button>
+          <button type="button" class="btn-secondary" id="reload-btn"><span class="btn-label"><ion-icon name="refresh-outline"></ion-icon> Obnovit</span></button>
           <button type="button" class="form-submit" id="export-btn"><ion-icon name="download-outline"></ion-icon> Export CSV</button>
         </div>
       </div>
@@ -109,6 +111,8 @@
       <div class="org-teams" id="org-teams"></div>
     </div>
   </section>
+
+  </main>
 
   <div id="footer-placeholder"></div>
 

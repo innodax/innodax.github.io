@@ -361,6 +361,22 @@ $$;
 revoke execute on function public.my_team_members(int) from public, anon;
 grant execute on function public.my_team_members(int) to authenticated;
 
+-- Kód týmu jen pro kapitána (profil.html). Sloupec teams.invite_code
+-- přes API číst nejde (viz grant select níže) — jinak by si ho přečetl
+-- každý člen a mohl ho rozdávat bez vědomí kapitána.
+create function public.my_team_invite_code(p_event_year int)
+returns text
+language sql
+security definer set search_path = public
+stable
+as $$
+  select invite_code from public.teams
+  where created_by = auth.uid() and event_year = p_event_year;
+$$;
+
+revoke execute on function public.my_team_invite_code(int) from public, anon;
+grant execute on function public.my_team_invite_code(int) to authenticated;
+
 -- Odebrání člena z týmu smí provést jen kapitán, a nemůže takhle odebrat
 -- sám sebe. Řešeno jako RPC, ne přes obecnou UPDATE politiku na
 -- tournament_registrations — jinak by kapitán mohl přepisovat i cizí
@@ -796,7 +812,8 @@ create policy "signups: uživatel se může jen sám odhlásit"
 grant select on public.profiles to authenticated;
 -- update (first_name, last_name, phone) je povolený výše u politik profiles
 
-grant select on public.teams to authenticated;
+-- Bez invite_code: kód týmu vydává jen my_team_invite_code() kapitánovi.
+grant select (id, name, created_by, event_year, created_at) on public.teams to authenticated;
 -- update (name) je povolený výše u politik teams
 
 grant select, delete on public.tournament_registrations to authenticated;

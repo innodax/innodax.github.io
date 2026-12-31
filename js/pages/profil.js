@@ -26,6 +26,7 @@ let currentUser = null;
 let currentTeamId = null;
 let currentTeamName = '';
 let currentTeamSize = 0;
+let accountFieldsFilled = false;
 
 function memberActionButton(text, className, onClick) {
   const btn = document.createElement('button');
@@ -45,7 +46,8 @@ async function loadTeamMembers(isCaptain) {
   listEl.innerHTML = '';
 
   if (error) {
-    console.error(error);
+    document.getElementById('team-size-info').textContent = '';
+    FormErrors.form(teamMessageEl, 'Soupisku týmu se nepodařilo načíst. ' + translateDbError(error));
     return;
   }
 
@@ -154,21 +156,25 @@ async function loadAndRender() {
     .single();
   if (profileError) return showLoadError(profileError);
 
-  if (profile) {
-    headingEl.textContent = 'Ahoj, ' + profile.first_name + '!';
+  if (profile) headingEl.textContent = 'Ahoj, ' + profile.first_name + '!';
+  // Telefon a e-mail v Nastavení účtu jen při prvním načtení — pozdější
+  // obnovení (po uložení přihlášky, akci v týmu…) by přepsalo, co má
+  // uživatel v těch polích rozepsané a ještě neuložené.
+  if (profile && !accountFieldsFilled) {
     const knownPrefixes = ['+420', '+421'];
     const matchedPrefix = knownPrefixes.find((p) => profile.phone?.startsWith(p));
     if (matchedPrefix) {
       document.getElementById('profile-phone-prefix').value = matchedPrefix;
       document.getElementById('profile-phone-number').value = profile.phone.slice(matchedPrefix.length);
     }
+    document.getElementById('new-email').value = currentUser.email;
+    accountFieldsFilled = true;
   }
   subEl.textContent = currentUser.email;
-  document.getElementById('new-email').value = currentUser.email;
 
   const { data: registration, error: registrationError } = await supabaseClient
     .from('tournament_registrations')
-    .select('category, experience, interested_in_food, interested_in_sleepover, note, payment_status, team_id, teams(name, invite_code, created_by)')
+    .select('category, experience, interested_in_food, interested_in_sleepover, note, payment_status, team_id, teams(name, created_by)')
     .eq('profile_id', currentUser.id)
     .eq('event_year', EVENT_YEAR)
     .maybeSingle();
@@ -201,11 +207,19 @@ async function loadAndRender() {
       teamNameEl.textContent = registration.teams.name;
       teamInfo.appendChild(teamNameEl);
       if (isCaptain) {
+        // Kód týmu databáze vydá jen kapitánovi (my_team_invite_code),
+        // členové ho ze serveru vůbec nedostanou.
+        const { data: inviteCode, error: codeError } = await supabaseClient.rpc('my_team_invite_code', { p_event_year: EVENT_YEAR });
         teamInfo.appendChild(document.createElement('br'));
         teamInfo.appendChild(document.createTextNode('Kód týmu pro připojení dalších členů: '));
         const codeEl = document.createElement('strong');
-        codeEl.style.color = 'var(--hot-orange)';
-        codeEl.textContent = registration.teams.invite_code;
+        if (codeError || !inviteCode) {
+          if (codeError) translateDbError(codeError);
+          codeEl.textContent = 'nepodařilo se načíst, obnovte stránku';
+        } else {
+          codeEl.style.color = 'var(--hot-orange)';
+          codeEl.textContent = inviteCode;
+        }
         teamInfo.appendChild(codeEl);
       }
 
@@ -292,7 +306,13 @@ readEmailChangeResult();
   });
 
   const pending = getPendingRegistration(currentUser);
-  if (pending) {
+  // Už existující přihláška = rozpracovaná už jednou prošla; jen ji smazat
+  // z metadat, neodesílat znovu (přepsala by pozdější úpravy).
+  const alreadyRegistered = pending ? await hasTournamentRegistration(currentUser.id) : null;
+  if (pending && alreadyRegistered) {
+    currentUser = (await clearPendingRegistration()) || currentUser;
+    await loadAndRender();
+  } else if (pending && alreadyRegistered === false) {
     try {
       await completeTournamentRegistration(pending);
       currentUser = (await clearPendingRegistration()) || currentUser;
