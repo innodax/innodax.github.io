@@ -61,7 +61,7 @@
             <div class="form-group">
               <label for="profile-nickname">Přezdívka</label>
               <input type="text" id="profile-nickname" name="profile-nickname" maxlength="40" autocomplete="nickname" aria-describedby="profile-nickname-hint" />
-              <p class="field-hint" id="profile-nickname-hint">Nepovinné. Uvidí ji spoluhráči v týmu.</p>
+              <p class="field-hint" id="profile-nickname-hint">Uvidí ji spoluhráči v týmu. Když ji nevyplníte, uvidí vaše jméno a příjmení.</p>
             </div>
             <div class="form-row">
               <div class="form-group">
@@ -120,7 +120,7 @@
 
           <form class="card profil-card account-delete" id="delete-form" novalidate>
             <h3 class="card-label"><ion-icon name="warning-outline"></ion-icon> Smazání účtu</h3>
-            <p>Smaže účet i všechny údaje v něm, včetně přihlášky na turnaj. Nejde vrátit zpět.</p>
+            <p>Smaže účet i všechny údaje v něm, včetně přihlášky. Nejde vrátit zpět.</p>
             <div class="form-group">
               <label for="delete-password">Pro potvrzení zadejte své heslo</label>
               <input type="password" id="delete-password" name="delete-password" autocomplete="current-password" required />
@@ -131,9 +131,9 @@
           <button type="button" class="btn-secondary" id="logout-btn" style="align-self:flex-start">Odhlásit se</button>
         </div>
 
-        <!-- ─── Přihláška na turnaj ─── -->
+        <!-- ─── Přihláška (turnaj nebo sobotní program) ─── -->
         <div class="profil-panel" data-panel="prihlaska" hidden>
-          <h2 class="profil-panel-title" tabindex="-1">Přihláška na turnaj</h2>
+          <h2 class="profil-panel-title" tabindex="-1">Přihláška</h2>
 
           <!-- Tým se tu nevybírá — zakládá se / připojuje v záložce Tým.
                Uložení přihlášky tým nemění (kromě přechodu na sobotní
@@ -176,7 +176,7 @@
 
             <div id="reg-message" class="form-message"></div>
             <button type="submit" class="form-submit" id="submit-btn"><span class="btn-label">Uložit přihlášku</span></button>
-            <button type="button" class="cancel-registration-btn" id="cancel-registration-btn" hidden>Zrušit přihlášku na turnaj</button>
+            <button type="button" class="cancel-registration-btn" id="cancel-registration-btn" hidden>Zrušit přihlášku</button>
           </form>
         </div>
 
@@ -219,22 +219,55 @@
             </form>
           </div>
 
-          <!-- V týmu -->
-          <div class="card profil-card" id="team-card" hidden>
-            <p id="team-info"></p>
+          <!-- V týmu: přehled (název, členové) a správa (kód, název, spoluhráči, odchod) -->
+          <div id="team-card" class="profil-stack" hidden>
+            <div class="card profil-card">
+              <h3 class="card-label"><ion-icon name="people-outline"></ion-icon> Přehled</h3>
+              <p class="team-name" id="team-name"></p>
 
-            <div id="team-rename-wrap" class="team-rename-wrap" hidden>
-              <label for="team-rename-input" class="visually-hidden">Nový název týmu</label>
-              <input type="text" id="team-rename-input" class="team-input" placeholder="Nový název týmu" maxlength="60" />
-              <button type="button" id="team-rename-btn" class="form-submit"><span class="btn-label">Přejmenovat</span></button>
+              <div class="team-section">
+                <span class="form-label-static">Členové <span id="team-size-info"></span></span>
+                <ul id="team-members-list" class="team-members-list"></ul>
+              </div>
             </div>
 
-            <p id="team-size-info" class="team-size-info"></p>
-            <ul id="team-members-list" class="team-members-list"></ul>
-            <p id="captain-leave-hint" class="captain-leave-hint" hidden>
-              Jako kapitán můžete tým opustit, zrušit přihlášku nebo smazat účet až poté, co kapitánství předáte jinému členovi.
-            </p>
-            <button type="button" class="account-delete-btn team-leave-btn" id="leave-team-btn" hidden><span class="btn-label">Opustit tým</span></button>
+            <div class="card profil-card team-manage">
+              <h3 class="card-label"><ion-icon name="settings-outline"></ion-icon> Správa</h3>
+
+              <!-- Kód týmu: jen kapitán -->
+              <div class="team-section" id="team-code-block" hidden>
+                <div class="team-row">
+                  <span class="form-label-static" id="team-code-label">Kód pro spoluhráče</span>
+                  <span class="team-row-value">
+                    <code class="team-code" id="team-code" aria-labelledby="team-code-label"></code>
+                    <button type="button" class="team-link-btn" id="team-code-copy">Kopírovat</button>
+                  </span>
+                </div>
+                <p class="team-form-hint">Spoluhráči ho zadají v profilu v záložce Tým. Po odebrání člena se kód změní.</p>
+              </div>
+
+              <form class="team-section" id="team-rename-form" novalidate hidden>
+                <div class="form-group">
+                  <label for="team-rename-input">Název týmu</label>
+                  <div class="team-rename-wrap">
+                    <input type="text" id="team-rename-input" name="team-rename-input" maxlength="60" required />
+                    <button type="submit" class="form-submit team-inline-btn" id="team-rename-btn"><span class="btn-label">Uložit</span></button>
+                  </div>
+                </div>
+              </form>
+
+              <div class="team-section" id="team-manage-members" hidden>
+                <span class="form-label-static">Spoluhráči</span>
+                <ul id="team-manage-list" class="team-manage-list"></ul>
+              </div>
+
+              <div class="team-section" id="team-leave-section">
+                <p id="captain-leave-hint" class="captain-leave-hint" hidden>
+                  Tým můžete opustit, zrušit přihlášku nebo smazat účet až poté, co kapitánství předáte jinému členovi.
+                </p>
+                <button type="button" class="team-link-btn team-link-btn--danger" id="leave-team-btn" hidden><span class="btn-label">Opustit tým</span></button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -250,7 +283,7 @@
         <div class="profil-panel" data-panel="platba" hidden>
           <h2 class="profil-panel-title" tabindex="-1">Platba</h2>
           <div class="card profil-card">
-            <p id="payment-status" class="payment-status"></p>
+            <p id="payment-empty">Zatím nemáte vyplněnou přihlášku.</p>
             <dl id="payment-breakdown" class="payment-breakdown" hidden></dl>
             <p id="payment-note" class="team-form-hint" hidden>Platí se na místě v hotovosti při prezenci.</p>
           </div>

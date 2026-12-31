@@ -11,7 +11,6 @@ const submitBtn = document.getElementById('submit-btn');
 const loadErrorEl = document.getElementById('load-error');
 
 const teamCard = document.getElementById('team-card');
-const teamInfo = document.getElementById('team-info');
 const createTeamForm = document.getElementById('create-team-form');
 const createTeamInput = document.getElementById('create-team-name');
 const joinTeamForm = document.getElementById('join-team-form');
@@ -105,6 +104,7 @@ async function loadTeamMembers(isCaptain) {
   if (error) {
     document.getElementById('team-size-info').textContent = '';
     document.getElementById('captain-leave-hint').hidden = true;
+    document.getElementById('team-manage-members').hidden = true;
     // Velikost týmu neznáme — Opustit tým nechat dostupné, DB případně odmítne.
     currentTeamSize = 0;
     FormErrors.form(teamMessageEl, 'Soupisku týmu se nepodařilo načíst. ' + translateDbError(error));
@@ -112,64 +112,80 @@ async function loadTeamMembers(isCaptain) {
   }
 
   currentTeamSize = data.length;
-  document.getElementById('team-size-info').textContent =
-    'Členů: ' + data.length + ' / ' + MAX_TEAM_SIZE;
+  document.getElementById('team-size-info').textContent = '(' + data.length + ' / ' + MAX_TEAM_SIZE + ')';
 
   // Kapitán nemůže z týmu odejít, dokud v něm někdo zůstává (hlídá DB,
   // tady jen vysvětlujeme proč, ať to uživatele nepřekvapí až chybou).
   document.getElementById('captain-leave-hint').hidden = !(isCaptain && data.length > 1);
 
+  const manageList = document.getElementById('team-manage-list');
+  manageList.innerHTML = '';
+  let others = 0;
+
   data.forEach((row) => {
+    // Přehled: jen přezdívka (kdo ji nemá, jménem a příjmením), přihlášený
+    // uživatel tučně, kapitán se štítkem.
+    const name = row.nickname || (row.first_name + ' ' + row.last_name);
     const li = document.createElement('li');
-    // „Přezdívka (Jméno Příjmení)“, bez přezdívky jen jméno.
-    const fullName = row.first_name + ' ' + row.last_name;
-    const name = row.nickname ? row.nickname + ' (' + fullName + ')' : fullName;
-    const label = CATEGORY_LABELS[row.category] || '';
-    const nameSpan = document.createElement('span');
-    nameSpan.textContent = name
-      + (label ? ' – ' + label : '')
-      + (row.is_captain ? ' · kapitán' : '')
-      + (row.profile_id === currentUser.id ? ' (vy)' : '');
-    li.appendChild(nameSpan);
-
-    if (isCaptain && row.profile_id !== currentUser.id) {
-      const actions = document.createElement('span');
-      actions.className = 'team-member-actions';
-
-      actions.appendChild(memberActionButton('Předat kapitánství', 'team-member-remove team-member-transfer', async () => {
-        if (!confirm('Předat kapitánství hráči „' + name + '“? Kód týmu a správu členů pak uvidí jen nový kapitán.')) return;
-        const { error: rpcError } = await supabaseClient.rpc('transfer_team_captain', {
-          p_new_captain: row.profile_id,
-          p_event_year: EVENT_YEAR,
-        });
-        if (rpcError) {
-          FormErrors.form(teamMessageEl, translateDbError(rpcError));
-          return;
-        }
-        await loadAndRender({ keepForm: true });
-        FormErrors.success(teamMessageEl, 'Kapitánem je teď ' + name + '.');
-      }));
-
-      actions.appendChild(memberActionButton('Odebrat', 'team-member-remove', async () => {
-        if (!confirm('Opravdu odebrat „' + name + '“ z týmu?')) return;
-        const { error: rpcError } = await supabaseClient.rpc('remove_team_member', {
-          p_profile_id: row.profile_id,
-          p_event_year: EVENT_YEAR,
-        });
-        if (rpcError) {
-          FormErrors.form(teamMessageEl, translateDbError(rpcError));
-          return;
-        }
-        // Databáze po odebrání vygeneruje nový kód týmu — načíst ho znovu.
-        await loadAndRender({ keepForm: true });
-        FormErrors.success(teamMessageEl, name + ' už není v týmu. Kód týmu se změnil, nový je výše.');
-      }));
-
-      li.appendChild(actions);
+    const nameWrap = document.createElement('span');
+    nameWrap.className = 'team-member-name';
+    const nameEl = document.createElement(row.profile_id === currentUser.id ? 'strong' : 'span');
+    nameEl.textContent = name;
+    nameWrap.appendChild(nameEl);
+    if (row.is_captain) {
+      const badge = document.createElement('span');
+      badge.className = 'team-badge';
+      badge.textContent = 'kapitán';
+      nameWrap.appendChild(badge);
     }
-
+    li.appendChild(nameWrap);
     listEl.appendChild(li);
+
+    // Správa (jen kapitán): ostatní členové s tlačítky.
+    if (!isCaptain || row.profile_id === currentUser.id) return;
+    others++;
+    const manageLi = document.createElement('li');
+    const manageName = document.createElement('span');
+    manageName.className = 'team-member-name';
+    manageName.textContent = name;
+    manageLi.appendChild(manageName);
+
+    const actions = document.createElement('span');
+    actions.className = 'team-member-actions';
+
+    actions.appendChild(memberActionButton('Předat kapitánství', 'team-link-btn', async () => {
+      if (!confirm('Předat kapitánství hráči „' + name + '“? Kód týmu a správu členů pak uvidí jen nový kapitán.')) return;
+      const { error: rpcError } = await supabaseClient.rpc('transfer_team_captain', {
+        p_new_captain: row.profile_id,
+        p_event_year: EVENT_YEAR,
+      });
+      if (rpcError) {
+        FormErrors.form(teamMessageEl, translateDbError(rpcError));
+        return;
+      }
+      await loadAndRender({ keepForm: true });
+      FormErrors.success(teamMessageEl, 'Kapitánem je teď ' + name + '.');
+    }));
+
+    actions.appendChild(memberActionButton('Odebrat', 'team-link-btn team-link-btn--danger', async () => {
+      if (!confirm('Opravdu odebrat „' + name + '“ z týmu?')) return;
+      const { error: rpcError } = await supabaseClient.rpc('remove_team_member', {
+        p_profile_id: row.profile_id,
+        p_event_year: EVENT_YEAR,
+      });
+      if (rpcError) {
+        FormErrors.form(teamMessageEl, translateDbError(rpcError));
+        return;
+      }
+      // Databáze po odebrání vygeneruje nový kód týmu — načíst ho znovu.
+      await loadAndRender({ keepForm: true });
+      FormErrors.success(teamMessageEl, name + ' už není v týmu. Kód týmu se změnil, nový je výše.');
+    }));
+
+    manageLi.appendChild(actions);
+    manageList.appendChild(manageLi);
   });
+  document.getElementById('team-manage-members').hidden = others === 0;
 }
 
 // Záložka Tým podle stavu přihlášky: bez přihlášky / sobota / víkend bez
@@ -188,32 +204,32 @@ async function renderTeam(registration) {
 
   const isCaptain = registration.teams.created_by === currentUser.id;
 
-  // Název týmu si zadává uživatel sám — nikdy ho nevkládat přes
-  // innerHTML (stored XSS), jen jako textContent uzlů.
-  teamInfo.textContent = '';
-  teamInfo.appendChild(document.createTextNode('Tým: '));
-  const teamNameEl = document.createElement('strong');
-  teamNameEl.style.color = 'var(--white)';
-  teamNameEl.textContent = registration.teams.name;
-  teamInfo.appendChild(teamNameEl);
+  // Název týmu si zadává uživatel sám — jen přes textContent (ne innerHTML,
+  // stored XSS).
+  document.getElementById('team-name').textContent = registration.teams.name;
+
+  const codeBlock = document.getElementById('team-code-block');
+  const codeEl = document.getElementById('team-code');
+  const copyBtn = document.getElementById('team-code-copy');
+  codeBlock.hidden = !isCaptain;
   if (isCaptain) {
     // Kód týmu databáze vydá jen kapitánovi (my_team_invite_code),
     // členové ho ze serveru vůbec nedostanou.
     const { data: inviteCode, error: codeError } = await supabaseClient.rpc('my_team_invite_code', { p_event_year: EVENT_YEAR });
-    teamInfo.appendChild(document.createElement('br'));
-    teamInfo.appendChild(document.createTextNode('Kód týmu pro připojení dalších členů: '));
-    const codeEl = document.createElement('strong');
     if (codeError || !inviteCode) {
       if (codeError) translateDbError(codeError);
       codeEl.textContent = 'nepodařilo se načíst, obnovte stránku';
+      codeEl.classList.add('team-code--error');
+      copyBtn.hidden = true;
     } else {
-      codeEl.style.color = 'var(--hot-orange)';
       codeEl.textContent = inviteCode;
+      codeEl.classList.remove('team-code--error');
+      copyBtn.hidden = false;
     }
-    teamInfo.appendChild(codeEl);
+    copyBtn.textContent = 'Kopírovat';
   }
 
-  document.getElementById('team-rename-wrap').hidden = !isCaptain;
+  document.getElementById('team-rename-form').hidden = !isCaptain;
   document.getElementById('team-rename-input').value = registration.teams.name;
 
   await loadTeamMembers(isCaptain);
@@ -241,19 +257,17 @@ async function saveTeamChoice(teamMode, { teamName = '', inviteCode = '' } = {})
 // Ceny podle info.html (sekce Cena) — při změně upravit obojí.
 const PRICES = { weekend: 700, saturday: 200, food: 300 };
 
+// Jen rozpis ceny — jestli je zaplaceno, se na webu neukazuje (platby se
+// řeší na místě, mimo web).
 function renderPayment(registration) {
-  const statusEl = document.getElementById('payment-status');
+  const emptyEl = document.getElementById('payment-empty');
   const breakdownEl = document.getElementById('payment-breakdown');
   const noteEl = document.getElementById('payment-note');
   breakdownEl.textContent = '';
-  if (!registration) {
-    statusEl.textContent = 'Zatím nemáte vyplněnou přihlášku na turnaj.';
-    breakdownEl.hidden = true;
-    noteEl.hidden = true;
-    return;
-  }
-  const paid = registration.payment_status === 'paid';
-  statusEl.textContent = paid ? 'Stav: zaplaceno' : 'Stav: nezaplaceno';
+  emptyEl.hidden = !!registration;
+  breakdownEl.hidden = !registration;
+  noteEl.hidden = !registration;
+  if (!registration) return;
 
   const rows = [];
   if (PRICES[registration.category] !== undefined) {
@@ -273,16 +287,9 @@ function renderPayment(registration) {
     }
     breakdownEl.append(dt, dd);
   });
-  breakdownEl.hidden = false;
-  noteEl.hidden = paid;
 }
 
 // ─── Načtení profilu ───
-
-function showDisplayName(firstName) {
-  rememberDisplayName(firstName);
-  updateNavDisplayName(firstName);
-}
 
 // Rozpracovaná přihláška z registrace, jejíž odeslání selhalo: údaje do
 // formuláře přihlášky, tým do formulářů v záložce Tým (připojit se nebo
@@ -337,7 +344,6 @@ async function loadAndRender({ keepForm = false } = {}) {
     .single();
   if (profileError) return showLoadError(profileError);
 
-  if (profile) showDisplayName(profile.first_name);
   // Jméno, telefon a e-mail jen při prvním načtení — pozdější obnovení
   // (po uložení přihlášky, akci v týmu…) by přepsalo, co má uživatel
   // v těch polích rozepsané a ještě neuložené.
@@ -359,7 +365,7 @@ async function loadAndRender({ keepForm = false } = {}) {
 
   const { data: registration, error: registrationError } = await supabaseClient
     .from('tournament_registrations')
-    .select('category, experience, interested_in_food, interested_in_sleepover, note, payment_status, team_id, teams(name, created_by)')
+    .select('category, experience, interested_in_food, interested_in_sleepover, note, team_id, teams(name, created_by)')
     .eq('profile_id', currentUser.id)
     .eq('event_year', EVENT_YEAR)
     .maybeSingle();
@@ -483,7 +489,7 @@ form.addEventListener('submit', async (e) => {
 });
 
 document.getElementById('cancel-registration-btn').addEventListener('click', async () => {
-  if (!confirm('Opravdu chcete zrušit svou přihlášku na turnaj?')) return;
+  if (!confirm('Opravdu chcete zrušit svou přihlášku?')) return;
   FormErrors.clear(form, regMessageEl);
 
   const { error } = await supabaseClient
@@ -498,7 +504,7 @@ document.getElementById('cancel-registration-btn').addEventListener('click', asy
     return;
   }
   await loadAndRender();
-  FormErrors.success(regMessageEl, 'Přihláška na turnaj byla zrušena.');
+  FormErrors.success(regMessageEl, 'Přihláška byla zrušena.');
 });
 
 // ─── Akce v záložce Tým ───
@@ -574,7 +580,19 @@ leaveTeamBtn.addEventListener('click', async () => {
   FormErrors.busy(leaveTeamBtn, false);
 });
 
-document.getElementById('team-rename-btn').addEventListener('click', async () => {
+// Kopírování kódu týmu do schránky.
+document.getElementById('team-code-copy').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  try {
+    await navigator.clipboard.writeText(document.getElementById('team-code').textContent);
+    btn.textContent = 'Zkopírováno';
+  } catch {
+    btn.textContent = 'Nepodařilo se, označte kód ručně';
+  }
+});
+
+document.getElementById('team-rename-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
   const input = document.getElementById('team-rename-input');
   const btn = document.getElementById('team-rename-btn');
   const newName = input.value.trim();
@@ -685,7 +703,6 @@ profileForm.addEventListener('submit', async (e) => {
   nicknameInput.value = nickname;
   firstInput.value = firstName;
   lastInput.value = lastName;
-  showDisplayName(firstName);
   FormErrors.success(profileMessageEl, 'Údaje jsou uložené.');
   // Soupiska týmu ukazuje přezdívku — překreslit (formulář přihlášky nechat).
   if (currentTeamId) loadAndRender({ keepForm: true });

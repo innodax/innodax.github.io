@@ -64,70 +64,107 @@
 .section h2.profil-panel-title { font-size: 1.4rem; margin: 0; }
 .profil-panel-title:focus { outline: none; }
 .team-form-hint { font-size: 0.85rem; color: var(--light-gray); }
-.team-leave-btn { margin-top: 18px; }
 #payment-note { margin-top: 14px; }
 
-.payment-status { color: var(--white); font-weight: 600; }
 .payment-breakdown {
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 8px 0;
-  margin: 16px 0 0;
+  margin: 0;
   font-size: 0.9rem;
 }
 .payment-breakdown dt { color: var(--light-gray); padding-right: 16px; }
 .payment-breakdown dd { margin: 0; color: var(--white); text-align: right; }
 .payment-breakdown .payment-total { padding-top: 8px; border-top: 1px solid var(--evil-gray); font-weight: 700; color: var(--white); }
 
-/* Na úzkém mobilu se tlačítko zalomí pod pole (jinak stránka přetékala). */
-.team-rename-wrap { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-.team-input {
-  flex: 1 1 180px;
-  min-width: 0;
-  border: 1px solid var(--field-border);
-  border-radius: 8px;
-  padding: 9px 12px;
-  color: var(--white);
-  background: var(--dark-gray);
-  font-family: 'Inter', sans-serif;
-  font-size: 0.9rem;
-  outline: none;
-}
-.team-input:focus { border-color: var(--hot-orange); }
-.team-input.input-error { border-color: var(--error-red); }
-.team-input::placeholder { color: var(--muted-gray); opacity: 1; }
 
+/* ─── Záložka Tým ─── */
+.form-label-static { font-size: 0.85rem; font-weight: 600; color: var(--light-gray); }
+.team-name { font-size: 1.5rem; font-weight: 700; color: var(--white); margin-top: 10px; word-break: break-word; }
+
+/* Oddíly v kartách (Přehled: členové; Správa: kód, název, spoluhráči,
+   odchod) — oddělené tenkou čarou. */
+.team-section { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--evil-gray); }
+.team-manage .card-label + .team-section,
+.team-manage .card-label + .team-section[hidden] + .team-section,
+.team-manage .card-label + .team-section[hidden] + .team-section[hidden] + .team-section { margin-top: 6px; padding-top: 0; border-top: none; }
+.team-row { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+.team-row-value { display: inline-flex; align-items: center; gap: 14px; }
+.team-code {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 0.95rem;
+  color: var(--white);
+  letter-spacing: 0.04em;
+  user-select: all;
+}
+.team-code--error { font-family: 'Inter', sans-serif; font-size: 0.85rem; color: var(--error-red); letter-spacing: 0; user-select: auto; }
+
+/* Nenápadná textová tlačítka (Kopírovat, akce u spoluhráčů, Opustit tým). */
+.team-link-btn {
+  background: none;
+  border: none;
+  padding: 2px 0;
+  color: var(--hot-orange);
+  font-family: 'Inter', sans-serif;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-underline-offset: 3px;
+}
+.team-link-btn:hover { text-decoration: underline; }
+.team-link-btn--danger { color: var(--error-red); }
+.team-link-btn:disabled { opacity: 0.6; cursor: default; text-decoration: none; }
+#leave-team-btn { align-self: flex-start; }
+
+/* Název týmu: pole a menší oranžové tlačítko v jednom řádku. */
+.team-rename-wrap { display: flex; gap: 8px; }
+.team-rename-wrap input { flex: 1 1 0; min-width: 0; width: auto !important; }
+.team-inline-btn { margin-top: 0; padding: 10px 20px; font-size: 0.9rem; justify-content: center; }
+
+.team-manage-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.team-manage-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 8px 0;
+  font-size: 0.95rem;
+  color: var(--white);
+}
 .team-members-list {
   list-style: none;
-  margin: 16px 0 0;
+  margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
 }
 .team-members-list li {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  font-size: 0.9rem;
-  color: var(--white);
-  padding: 8px 0;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  font-size: 0.95rem;
+  color: var(--light-gray);
+  padding: 12px 0;
   border-top: 1px solid var(--evil-gray);
 }
-.team-members-list li:first-child { border-top: none; padding-top: 0; }
-.team-member-remove {
-  background: none;
-  border: 1px solid var(--evil-gray);
-  color: var(--light-gray);
-  border-radius: 6px;
-  padding: 4px 10px;
-  font-size: 0.78rem;
-  cursor: pointer;
-  font-family: 'Inter', sans-serif;
-  transition: color 0.15s, border-color 0.15s;
+.team-members-list li:first-child { border-top: none; padding-top: 4px; }
+.team-members-list li:last-child { padding-bottom: 0; }
+.team-member-name { display: inline-flex; align-items: center; gap: 10px; min-width: 0; word-break: break-word; }
+.team-member-name strong { color: var(--white); font-weight: 700; }
+.team-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--hot-orange);
+  border: 1px solid var(--hot-orange);
+  border-radius: 999px;
+  padding: 2px 8px;
+  white-space: nowrap;
 }
-.team-member-remove:hover { color: var(--error-red); border-color: var(--error-red); }
 
 .cancel-registration-btn {
   display: block;
@@ -153,10 +190,9 @@
 .profil-card > .account-subform:first-child,
 .profil-card.account-subform { margin-top: 0; }
 
-.team-size-info { margin-top: 14px; font-size: 0.85rem; color: var(--light-gray); }
-.team-member-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.team-member-actions { display: flex; gap: 18px; flex-wrap: wrap; }
 .captain-leave-hint {
-  margin-top: 14px;
+  margin-top: 0;
   font-size: 0.82rem;
   color: var(--light-gray);
   border-left: 2px solid var(--hot-orange);
@@ -179,13 +215,11 @@
 }
 .account-delete-btn:hover { background: var(--error-red); color: var(--dark-gray); }
 .account-delete-btn:disabled { opacity: 0.6; cursor: default; }
-.team-member-transfer:hover { color: var(--hot-orange); border-color: var(--hot-orange); }
 
 /* Oranžová tlačítka (.form-submit z registrace): text na střed (v kartách
    jsou roztažená na šířku), u přejmenování týmu v řádku s polem bez
    horního okraje a nižší, ať sedí k poli. */
 .profil-panel .form-submit { justify-content: center; }
-.team-rename-wrap .form-submit { margin-top: 0; padding: 9px 20px; font-size: 0.9rem; }
 
 /* Pole jen pro čtení (e-mail v Osobních údajích): zašedlé.
    Focus (obrys) zůstává kvůli ovládání klávesnicí. */

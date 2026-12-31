@@ -60,19 +60,10 @@ function isLikelyOrganizer() {
   }
 }
 
-// Jméno do menu v liště ukládá /profil (js/auth.js, rememberDisplayName).
-function likelyDisplayName() {
-  try {
-    return localStorage.getItem('fr_display_name') || '';
-  } catch {
-    return '';
-  }
-}
-
 // Sekce profilu — stejné kotvy jako záložky v profil.html.
 const PROFILE_SECTIONS = [
   { hash: 'udaje', label: 'Osobní údaje a účet', short: 'Údaje' },
-  { hash: 'prihlaska', label: 'Přihláška na turnaj', short: 'Přihláška' },
+  { hash: 'prihlaska', label: 'Přihláška', short: 'Přihláška' },
   { hash: 'tym', label: 'Tým', short: 'Tým' },
   { hash: 'program', label: 'Doprovodný program', short: 'Program' },
   { hash: 'platba', label: 'Platba', short: 'Platba' },
@@ -90,8 +81,7 @@ async function navLogout() {
   }
 }
 
-// HTML pro přihlášené/nepřihlášené: { nav, drawer }. Jméno se doplní až
-// po vložení přes textContent (zadává ho uživatel — nikdy ne do HTML).
+// HTML pro přihlášené/nepřihlášené: { nav, drawer }.
 function authNavHtml() {
   if (!AUTH_LINKS_ENABLED) return { nav: '', drawer: '' };
   if (!isLikelyLoggedIn()) {
@@ -112,7 +102,7 @@ function authNavHtml() {
   const nav = `<div class="nav-user" id="nav-user">
         <button type="button" class="nav-cta nav-user-btn" id="nav-user-btn" aria-expanded="false" aria-controls="nav-user-menu">
           <ion-icon name="person-outline" aria-hidden="true"></ion-icon>
-          <span class="nav-user-name" data-display-name>Můj profil</span>
+          <span class="nav-user-name">Můj profil</span>
           <ion-icon name="chevron-down-outline" class="nav-user-chevron" aria-hidden="true"></ion-icon>
         </button>
         <ul class="nav-user-menu" id="nav-user-menu" hidden>
@@ -122,7 +112,7 @@ function authNavHtml() {
         </ul>
       </div>`;
   const drawer = `<div class="drawer-auth">
-    <a href="/profil" class="drawer-cta"><span data-display-name>Můj profil</span></a>
+    <a href="/profil" class="drawer-cta">Můj profil</a>
     <ul class="drawer-profile-links">${PROFILE_SECTIONS.map((s) => `<li><a href="/profil#${s.hash}">${s.short}</a></li>`).join('')}</ul>
     ${organizer ? '<a href="/organizace" class="drawer-login">Organizace – přihlášky</a>' : ''}
     <button type="button" class="drawer-login drawer-logout" data-logout>Odhlásit se</button>
@@ -156,13 +146,6 @@ function setupUserMenu() {
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !menu.hidden) setOpen(false, true);
-  });
-}
-
-// Doplní jméno do lišty (volá i /profil po načtení nebo změně jména).
-function updateNavDisplayName(name) {
-  document.querySelectorAll('[data-display-name]').forEach((el) => {
-    el.textContent = name || 'Můj profil';
   });
 }
 
@@ -206,7 +189,6 @@ function updateNavDisplayName(name) {
 `;
 
   document.getElementById('nav-placeholder').outerHTML = NAV_HTML;
-  updateNavDisplayName(likelyDisplayName());
   setupUserMenu();
   document.querySelectorAll('[data-logout]').forEach((b) => b.addEventListener('click', navLogout));
 
