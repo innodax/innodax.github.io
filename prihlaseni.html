@@ -16,7 +16,7 @@
 
   <div class="login-wrap">
     <div class="login-box">
-      <a href="index.html" class="login-logo">
+      <a href="/" class="login-logo">
         <div class="login-logo-icon">
           <img
             src="img/logos/fokusroll-logo.svg"
@@ -56,7 +56,7 @@
         <p class="login-register"><a href="#" id="back-to-login">← Zpět na přihlášení</a></p>
       </form>
 
-      <p class="login-register" id="register-hint">Ještě nemáte účet? <a href="registrace.html">Registrujte se</a></p>
+      <p class="login-register" id="register-hint">Ještě nemáte účet? <a href="/registrace">Registrujte se</a></p>
     </div>
   </div>
 
@@ -105,7 +105,7 @@
 
       const { error } = await supabaseClient.auth.resetPasswordForEmail(
         document.getElementById('forgot-email').value.trim(),
-        { redirectTo: window.location.origin + window.location.pathname.replace('prihlaseni.html', 'nove-heslo.html') }
+        { redirectTo: window.location.origin + '/nove-heslo' }
       );
 
       // Schválně neřešíme, jestli e-mail v databázi existuje nebo ne —
@@ -136,7 +136,7 @@
           console.error(err);
         }
       }
-      window.location.href = 'profil.html';
+      window.location.href = '/profil';
     }
 
     (async () => {

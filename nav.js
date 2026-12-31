@@ -4,9 +4,9 @@ function closeDrawer() {
   document.body.style.overflow = '';
 }
 
-// Odkazy na registraci/přihlášení/profil zapnout, až poběží Supabase
-// (vyplněný js/supabase-config.js a spuštěné supabase/schema.sql).
-const AUTH_LINKS_ENABLED = false;
+// Odkazy na registraci/přihlášení/profil v menu (false = schovat, např.
+// kdyby se registrace musela dočasně vypnout).
+const AUTH_LINKS_ENABLED = true;
 
 // nav.js nemá Supabase klienta, stav přihlášení proto jen odhaduje podle
 // session, kterou supabase-js ukládá do localStorage (klíč sb-<projekt>-auth-token),
@@ -23,13 +23,13 @@ function authNavLinks() {
 
   if (!loggedIn) {
     return [
-      { href: 'prihlaseni.html', label: 'Přihlášení' },
-      { href: 'registrace.html', label: 'Registrace', cta: true },
+      { href: '/prihlaseni', label: 'Přihlášení' },
+      { href: '/registrace', label: 'Registrace', cta: true },
     ];
   }
   const links = [];
-  if (organizer) links.push({ href: 'organizace.html', label: 'Přihlášky' });
-  links.push({ href: 'profil.html', label: 'Můj profil', cta: true });
+  if (organizer) links.push({ href: '/organizace', label: 'Přihlášky' });
+  links.push({ href: '/profil', label: 'Můj profil', cta: true });
   return links;
 }
 
@@ -47,16 +47,16 @@ function authNavLinks() {
   const NAV_HTML = `
 <nav class="nav" id="nav">
   <div class="nav-inner">
-    <a href="index.html" class="nav-logo">
+    <a href="/" class="nav-logo">
       <div class="nav-logo-icon">
-        <img src="img/logos/fokusroll-logo.svg" alt="" onerror="this.style.display='none';this.parentElement.textContent='🎲'" />
+        <img src="/img/logos/fokusroll-logo.svg" alt="" onerror="this.style.display='none';this.parentElement.textContent='🎲'" />
       </div>
       <span class="nav-logo-text">Fokus<span>Roll</span></span>
     </a>
     <ul class="nav-links">
-      <li><a href="turnaj.html" class="nav-link">Turnaj</a></li>
-      <li><a href="info.html" class="nav-link">Praktické info</a></li>
-      <li><a href="kontakty.html" class="nav-link">Kontakty</a></li>
+      <li><a href="/turnaj" class="nav-link">Turnaj</a></li>
+      <li><a href="/info" class="nav-link">Praktické info</a></li>
+      <li><a href="/kontakty" class="nav-link">Kontakty</a></li>
     </ul>
     <div class="nav-actions">
       ${navAuthHtml}
@@ -67,17 +67,19 @@ function authNavLinks() {
   </div>
 </nav>
 <div class="nav-drawer" id="drawer">
-  <a href="index.html" onclick="closeDrawer()">Domů</a>
-  <a href="turnaj.html" onclick="closeDrawer()">Turnaj</a>
-  <a href="info.html" onclick="closeDrawer()">Praktické info</a>
-  <a href="kontakty.html" onclick="closeDrawer()">Kontakty</a>
+  <a href="/" onclick="closeDrawer()">Domů</a>
+  <a href="/turnaj" onclick="closeDrawer()">Turnaj</a>
+  <a href="/info" onclick="closeDrawer()">Praktické info</a>
+  <a href="/kontakty" onclick="closeDrawer()">Kontakty</a>
   ${drawerAuthHtml}
 </div>
 `;
 
   document.getElementById('nav-placeholder').outerHTML = NAV_HTML;
 
-  const current = window.location.pathname.split('/').pop() || 'index.html';
+  // Odkazy jsou bez .html (/turnaj), adresa v prohlížeči ale může být
+  // i /turnaj.html nebo /index.html — sjednotit, ať se aktivní odkaz najde vždy.
+  const current = window.location.pathname.replace(/\.html$/, '').replace(/\/index$/, '/') || '/';
   document.querySelectorAll('.nav-links a, .nav-drawer a').forEach(a => {
     if (a.getAttribute('href') === current) a.classList.add('active');
   });

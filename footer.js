@@ -3,16 +3,16 @@
 <footer>
   <div class="footer-inner">
     <div class="footer-top">
-      <a href="index.html" class="footer-brand">
-        <div class="footer-brand-icon"><img src="img/logos/fokusroll-logo.svg" alt="" onerror="this.style.display='none';this.parentElement.innerHTML='🎲'" /></div>
+      <a href="/" class="footer-brand">
+        <div class="footer-brand-icon"><img src="/img/logos/fokusroll-logo.svg" alt="" onerror="this.style.display='none';this.parentElement.innerHTML='🎲'" /></div>
         <span class="footer-brand-text">Fokus<span>Roll</span></span>
       </a>
       <ul class="footer-links">
-        <li><a href="turnaj.html">Turnaj</a></li>
-        <li><a href="info.html">Praktické info</a></li>
-        <li><a href="kontakty.html">Kontakty</a></li>
-        <!-- <li><a href="registrace.html">Registrace</a></li> -->
-        <!-- <li><a href="prihlaseni.html">Přihlášení</a></li> -->
+        <li><a href="/turnaj">Turnaj</a></li>
+        <li><a href="/info">Praktické info</a></li>
+        <li><a href="/kontakty">Kontakty</a></li>
+        <li><a href="/registrace">Registrace</a></li>
+        <li><a href="/prihlaseni">Přihlášení</a></li>
       </ul>
     </div>
     <div class="footer-contact">
@@ -21,7 +21,7 @@
       <a href="https://discord.com/invite/GcmkcQakXZ" target="_blank" rel="noopener"><ion-icon name="logo-discord"></ion-icon> Discord</a>
     </div>
     <div class="footer-legal">
-      <a href="ochrana-osobnich-udaju.html">Ochrana osobních údajů</a>
+      <a href="/ochrana-osobnich-udaju">Ochrana osobních údajů</a>
     </div>
   </div>
 </footer>

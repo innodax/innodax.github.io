@@ -122,7 +122,7 @@
           <div class="form-group" style="margin-top:14px">
             <label class="form-radio-option">
               <input type="checkbox" id="gdpr_consent" name="gdpr_consent" required />
-              <span>Souhlasím se zpracováním osobních údajů dle <a href="ochrana-osobnich-udaju.html" target="_blank" style="color:var(--hot-orange)">zásad zpracování osobních údajů</a>. *</span>
+              <span>Souhlasím se zpracováním osobních údajů dle <a href="/ochrana-osobnich-udaju" target="_blank" style="color:var(--hot-orange)">zásad zpracování osobních údajů</a>. *</span>
             </label>
           </div>
 
@@ -153,7 +153,7 @@
           </div>
           <div class="card sidebar-card">
             <h3 class="card-label"><ion-icon name="help-circle-outline"></ion-icon> Otázky?</h3>
-            <p>Co vzít s sebou a další praktické informace najdete na stránce <a href="info.html" style="color:var(--hot-orange)">Praktické info</a>. Máte i přesto otázky? <a href="kontakty.html" style="color:var(--hot-orange)">Kontaktujte nás</a>.</p>
+            <p>Co vzít s sebou a další praktické informace najdete na stránce <a href="/info" style="color:var(--hot-orange)">Praktické info</a>. Máte i přesto otázky? <a href="/kontakty" style="color:var(--hot-orange)">Kontaktujte nás</a>.</p>
           </div>
         </aside>
       </div>
@@ -380,7 +380,7 @@
             consent: form.gdpr_consent.checked ? 'true' : 'false',
             [PENDING_REGISTRATION_META_KEY]: pending,
           },
-          emailRedirectTo: window.location.origin + window.location.pathname.replace('registrace.html', 'prihlaseni.html'),
+          emailRedirectTo: window.location.origin + '/prihlaseni',
           captchaToken: turnstileToken || undefined,
         },
       });
@@ -397,7 +397,7 @@
         try {
           await completeTournamentRegistration(data.user, pending);
           await clearPendingRegistration();
-          window.location.href = 'profil.html';
+          window.location.href = '/profil';
           return;
         } catch (err) {
           showMessage(err.message, 'error');

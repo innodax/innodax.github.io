@@ -30,7 +30,7 @@
         <div class="card profil-card" id="organizer-card" hidden>
           <h3 class="card-label"><ion-icon name="clipboard-outline"></ion-icon> Organizace</h3>
           <p>Máte přístup k přehledu všech přihlášek, platbám a exportu.</p>
-          <a href="organizace.html" class="btn-secondary" style="margin-top:14px;align-self:flex-start">Přehled přihlášek →</a>
+          <a href="/organizace" class="btn-secondary" style="margin-top:14px;align-self:flex-start">Přehled přihlášek →</a>
         </div>
 
         <div class="card profil-card" id="team-card" hidden>
@@ -424,7 +424,7 @@
     (async () => {
       const { data: { session } } = await supabaseClient.auth.getSession();
       if (!session) {
-        window.location.href = 'prihlaseni.html';
+        window.location.href = '/prihlaseni';
         return;
       }
       currentUser = session.user;
@@ -546,12 +546,12 @@
       }
       await signOutAndClear();
       alert('Účet byl smazán.');
-      window.location.href = 'index.html';
+      window.location.href = '/';
     });
 
     document.getElementById('logout-btn').addEventListener('click', async () => {
       await signOutAndClear();
-      window.location.href = 'index.html';
+      window.location.href = '/';
     });
 
     const accountMessageEl = document.getElementById('account-message');
