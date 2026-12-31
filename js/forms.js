@@ -44,8 +44,9 @@ const FormErrors = (() => {
     msg.setAttribute('role', 'alert');
     msg.append(...toNodes(content));
     // Hláška patří pod celý „řádek“ pole: u telefonu pod předvolbu + číslo,
-    // u zaškrtávacího pole pod jeho popisek, jinak hned pod pole.
-    const anchor = input.closest('.phone-input-row') || input.closest('label') || input;
+    // u přejmenování týmu pod pole + tlačítko, u zaškrtávacího pole pod jeho
+    // popisek, jinak hned pod pole.
+    const anchor = input.closest('.phone-input-row, .team-rename-wrap') || input.closest('label') || input;
     anchor.insertAdjacentElement('afterend', msg);
     input.dataset.describedbyBefore = input.getAttribute('aria-describedby') || '';
     input.setAttribute('aria-describedby', msg.id);

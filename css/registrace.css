@@ -41,7 +41,7 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--evil-gray);
+  color: var(--muted-gray);
   padding-top: 8px;
   border-top: 1px solid var(--evil-gray);
 }

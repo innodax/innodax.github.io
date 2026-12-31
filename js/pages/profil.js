@@ -400,16 +400,10 @@ document.getElementById('team-rename-btn').addEventListener('click', async () =>
   FormErrors.clearField(input);
   teamMessageEl.className = 'form-message';
   if (!currentTeamId) return;
-  input.addEventListener('input', () => input.classList.remove('input-error'), { once: true });
-  if (!newName) {
-    input.classList.add('input-error');
-    FormErrors.form(teamMessageEl, 'Zadejte nový název týmu.');
-    input.focus();
-    return;
-  }
-  if (newName.length > FIELD_LIMITS.teamName) {
-    input.classList.add('input-error');
-    FormErrors.form(teamMessageEl, 'Název týmu může mít nejvýš ' + FIELD_LIMITS.teamName + ' znaků.');
+  // Chyba u pole (aria-invalid + aria-describedby), ne v boxu nahoře.
+  if (!newName) FormErrors.field(input, 'Zadejte nový název týmu.');
+  else validateMaxLength(input, FIELD_LIMITS.teamName, 'Název týmu');
+  if (input.classList.contains('input-error')) {
     input.focus();
     return;
   }

@@ -46,6 +46,7 @@
           <div id="team-message" class="form-message"></div>
 
           <div id="team-rename-wrap" class="team-rename-wrap" hidden>
+            <label for="team-rename-input" class="visually-hidden">Nový název týmu</label>
             <input type="text" id="team-rename-input" class="team-input" placeholder="Nový název týmu" maxlength="60" />
             <button type="button" id="team-rename-btn" class="btn-secondary"><span class="btn-label">Přejmenovat</span></button>
           </div>
@@ -61,8 +62,8 @@
           <div id="form-message" class="form-message"></div>
 
           <div id="team-mode-section">
-            <div class="form-divider">Tým</div>
-            <div class="form-group radio-group">
+            <div class="form-divider" id="team-heading">Tým</div>
+            <div class="form-group radio-group" role="radiogroup" aria-labelledby="team-heading">
               <label class="form-radio-option" id="keep-team-option" hidden>
                 <input type="radio" name="team_mode" value="ponechat" />
                 Zůstat v současném týmu
@@ -76,6 +77,7 @@
                 Založit nový tým
               </label>
               <div class="form-radio-sub" id="team-name-wrap" hidden>
+                <label for="team_name" class="visually-hidden">Název nového týmu</label>
                 <input type="text" id="team_name" name="team_name" placeholder="Název týmu" maxlength="60" />
               </div>
               <label class="form-radio-option">
@@ -83,7 +85,8 @@
                 Připojit se k týmu
               </label>
               <div class="form-radio-sub" id="team-code-wrap" hidden>
-                <input type="text" id="invite_code" name="invite_code" placeholder="Kód skupiny" />
+                <label for="invite_code" class="visually-hidden">Kód týmu</label>
+                <input type="text" id="invite_code" name="invite_code" placeholder="Kód týmu od kapitána" />
               </div>
             </div>
           </div>
@@ -137,6 +140,7 @@
           <form id="phone-form" class="account-subform" novalidate>
             <div class="form-group">
               <label for="profile-phone-number">Telefon</label>
+              <label for="profile-phone-prefix" class="visually-hidden">Předvolba telefonu</label>
               <div class="phone-input-row">
                 <select id="profile-phone-prefix" name="profile-phone-prefix">
                   <option value="+420">+420 (Česko)</option>

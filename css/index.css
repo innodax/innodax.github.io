@@ -13,10 +13,11 @@
 .nav-burger span { background: var(--white); }
 .nav-drawer { background: rgba(0,0,0,0.92); backdrop-filter: blur(10px); }
 .nav-drawer > a { color: var(--hot-orange); }
-/* Na tmavém menu homepage je tlačítko (Přihlášení / Můj profil) oranžové,
-   na ostatních stránkách (oranžové menu) černé — viz style.css. */
-.nav-cta { background: var(--hot-orange); color: var(--white); }
-.drawer-auth .drawer-cta { background: var(--hot-orange); color: var(--white); }
+/* Na tmavém menu homepage je tlačítko (Přihlášení / Můj profil) oranžové
+   s černým textem (bílý měl kontrast jen 1,9 : 1), na ostatních stránkách
+   (oranžové menu) černé — viz style.css. */
+.nav-cta { background: var(--hot-orange); color: var(--black); }
+.drawer-auth .drawer-cta { background: var(--hot-orange); color: var(--black); }
 
 .hero {
   min-height: 100vh;

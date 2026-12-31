@@ -4,6 +4,20 @@
    formulář nebo karta zůstanou vidět. */
 [hidden] { display: none !important; }
 
+/* Text jen pro čtečky obrazovky (např. popisek pole, které má vizuálně
+   jasný kontext). Neviditelný, ale nezmizí z přístupnosti jako hidden. */
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 :root {
   --black: #000000;
   --dark-gray: #232323;
@@ -13,6 +27,10 @@
   --hot-orange: #fba92c;
   --white: #fefefe;
   --evil-gray: #666666;
+  /* Tlumený text (popisky, mezinadpisy, drobné odkazy). --evil-gray je na
+     text moc tmavý (kontrast 2,7 : 1, minimum je 4,5 : 1) — zůstává jen na
+     čáry a rámečky. #8f8f8f má na tmavém pozadí 4,9 : 1. */
+  --muted-gray: #8f8f8f;
 
   --nav-height: 64px;
   --max-w: 1280px;
@@ -146,7 +164,9 @@ body {
   opacity: 1;
   transform: translateX(0) scale(1);
 }
-.nav-link.active { color: var(--white); }
+/* Aktivní stránka v oranžovém menu: černý text (bílý na oranžové měl
+   kontrast jen 1,9 : 1) — odliší ji kostka d20 a podtržení. */
+.nav-link.active { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
 
 .nav-actions {
   display: flex;
@@ -338,7 +358,7 @@ body {
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--evil-gray);
+  color: var(--muted-gray);
   margin-bottom: 40px;
 }
 .sponsors-logos {
@@ -422,7 +442,7 @@ footer {
 .footer-contact a ion-icon { font-size: 1rem; color: var(--white); }
 .footer-contact a:hover { color: var(--white); }
 .footer-legal { border-top: 1px solid var(--gray); padding-top: 16px; }
-.footer-legal a { font-size: 0.8rem; color: var(--evil-gray); text-decoration: none; transition: color 0.15s; }
+.footer-legal a { font-size: 0.8rem; color: var(--muted-gray); text-decoration: none; transition: color 0.15s; }
 .footer-legal a:hover { color: var(--light-gray); }
 
 .toc-mobile { background: var(--gray); border-bottom: 1px solid rgba(255,255,255,0.06); }
@@ -480,7 +500,7 @@ footer {
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--evil-gray);
+  color: var(--muted-gray);
   margin-bottom: 10px;
   padding-left: 12px;
 }
@@ -488,7 +508,7 @@ footer {
 .toc-link {
   display: block;
   font-size: 0.74rem;
-  color: rgba(158,158,158,0.55);
+  color: var(--muted-gray);
   text-decoration: none;
   padding: 5px 0 5px 12px;
   line-height: 1.35;
@@ -733,7 +753,7 @@ button.is-busy::after {
   gap: 8px;
   padding: 13px 28px;
   background: var(--hot-orange);
-  color: var(--white);
+  color: var(--black); /* bílá na oranžové = kontrast 1,9 : 1 */
   font-size: 0.95rem;
   font-weight: 700;
   border-radius: 10px;

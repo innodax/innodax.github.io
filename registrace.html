@@ -45,6 +45,7 @@
           </div>
           <div class="form-group">
             <label for="phone_number">Telefon *</label>
+            <label for="phone_prefix" class="visually-hidden">Předvolba telefonu</label>
             <div class="phone-input-row">
               <select id="phone_prefix" name="phone_prefix">
                 <option value="+420" selected>+420 (Česko)</option>
@@ -84,13 +85,14 @@
             </select>
           </div>
           <div id="team-section" hidden>
-            <div class="form-divider" style="margin-top:32px">Tým</div>
-            <div class="form-group radio-group">
+            <div class="form-divider" style="margin-top:32px" id="team-heading">Tým</div>
+            <div class="form-group radio-group" role="radiogroup" aria-labelledby="team-heading">
               <label class="form-radio-option">
                 <input type="radio" name="team_mode" value="pripojit" />
                 Vložit kód týmu
               </label>
               <div class="form-radio-sub" id="team-code-wrap" hidden>
+                <label for="invite_code" class="visually-hidden">Kód týmu</label>
                 <input type="text" id="invite_code" name="invite_code" placeholder="Kód týmu od kapitána" />
               </div>
               <label class="form-radio-option">
@@ -98,6 +100,7 @@
                 Zakládám nový tým
               </label>
               <div class="form-radio-sub" id="team-name-wrap" hidden>
+                <label for="team_name" class="visually-hidden">Název nového týmu</label>
                 <input type="text" id="team_name" name="team_name" placeholder="Název týmu" maxlength="60" />
               </div>
               <label class="form-radio-option">
