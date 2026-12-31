@@ -35,16 +35,12 @@
   --nav-height: 64px;
   --max-w: 1280px;
   --section-pad: 88px 24px;
-
-  --breakpoint-xs: 480px;
-  --breakpoint-sm: 640px;
-  --breakpoint-md: 768px;
-  --breakpoint-lg: 1024px;
-  --breakpoint-xl: 1280px;
-  --breakpoint-2xl: 1536px;
 }
 
 html { font-size: 18px; scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
 
 body {
   font-family: 'Inter', sans-serif;
@@ -164,9 +160,9 @@ body {
   opacity: 1;
   transform: translateX(0) scale(1);
 }
-/* Aktivní stránka v oranžovém menu: černý text (bílý na oranžové měl
-   kontrast jen 1,9 : 1) — odliší ji kostka d20 a podtržení. */
-.nav-link.active { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+/* Aktivní stránka v oranžovém menu: černý text jako ostatní položky (bílý
+   na oranžové měl kontrast jen 1,9 : 1). Odliší ji jen kostka d20 před
+   názvem — podtržení bylo zvažováno a záměrně vynecháno (vzhled). */
 
 .nav-actions {
   display: flex;
@@ -549,7 +545,10 @@ footer {
   display: flex;
   flex-direction: column;
 }
-.card-label {
+/* .section h2.card-label: nadpis karty jako h2 nesmí převzít velký
+   styl .section h2. */
+.card-label,
+.section h2.card-label {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -667,7 +666,7 @@ footer {
 .form-group select.input-error,
 .form-group textarea.input-error { outline-color: #ff9a9a; }
 .form-radio-option input.input-error { border-color: #ff9a9a; }
-/* Chyba přímo pod polem (js/form-errors.js). Selektor zahrnuje
+/* Chyba přímo pod polem (FormErrors v js/forms.js). Selektor zahrnuje
    i .page-header p varianty — registrace je uvnitř .page-header, jehož
    obecný styl odstavců by jinak přebil velikost i barvu. */
 .field-error,

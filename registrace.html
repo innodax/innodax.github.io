@@ -8,10 +8,23 @@
        challenges.cloudflare.com = captcha Turnstile (js/captcha.js). -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://pdwcchlnuagbgauunnqr.supabase.co wss://pdwcchlnuagbgauunnqr.supabase.co; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'" />
   <title>Registrace – FokusRoll</title>
+  <meta name="description" content="Registrace na FokusRoll 2027 – turnaj v Dungeons &amp; Dragons a sobotní doprovodný program, 9.–11. 4. 2027, SVČ Fokus Nový Jičín." />
+  <link rel="canonical" href="https://fokusroll.wz.cz/registrace" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="FokusRoll" />
+  <meta property="og:locale" content="cs_CZ" />
+  <meta property="og:url" content="https://fokusroll.wz.cz/registrace" />
+  <meta property="og:title" content="Registrace – FokusRoll" />
+  <meta property="og:description" content="Registrace na FokusRoll 2027 – turnaj v Dungeons &amp; Dragons a sobotní doprovodný program, 9.–11. 4. 2027, SVČ Fokus Nový Jičín." />
+  <meta property="og:image" content="https://fokusroll.wz.cz/img/FR_hero.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Registrace – FokusRoll" />
+  <meta name="twitter:description" content="Registrace na FokusRoll 2027 – turnaj v Dungeons &amp; Dragons a sobotní doprovodný program, 9.–11. 4. 2027, SVČ Fokus Nový Jičín." />
+  <meta name="twitter:image" content="https://fokusroll.wz.cz/img/FR_hero.jpg" />
   <link rel="icon" type="image/svg+xml" href="/img/logos/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/style.css" />
   <link rel="stylesheet" href="/css/registrace.css" />
 </head>
@@ -32,16 +45,16 @@
           <div class="form-row">
             <div class="form-group">
               <label for="firstname">Jméno *</label>
-              <input type="text" id="firstname" name="firstname" placeholder="Jana" maxlength="100" required />
+              <input type="text" id="firstname" name="firstname" autocomplete="given-name" placeholder="Jana" maxlength="100" required />
             </div>
             <div class="form-group">
               <label for="lastname">Příjmení *</label>
-              <input type="text" id="lastname" name="lastname" placeholder="Nováková" maxlength="100" required />
+              <input type="text" id="lastname" name="lastname" autocomplete="family-name" placeholder="Nováková" maxlength="100" required />
             </div>
           </div>
           <div class="form-group">
             <label for="email">E-mail *</label>
-            <input type="email" id="email" name="email" placeholder="jana@email.cz" required />
+            <input type="email" id="email" name="email" autocomplete="email" placeholder="jana@email.cz" required />
           </div>
           <div class="form-group">
             <label for="phone_number">Telefon *</label>
@@ -151,14 +164,14 @@
 
         <aside class="reg-sidebar">
           <div class="card sidebar-card">
-            <h3 class="card-label"><ion-icon name="calendar-outline"></ion-icon> Termín akce</h3>
+            <h2 class="card-label"><ion-icon name="calendar-outline"></ion-icon> Termín akce</h2>
             <ul>
               <li>Turnaj: <span class="highlight">9.–11. 4. 2027</span></li>
               <li>Doprovodný program: <span class="highlight">sobota 10. 4.</span></li>
             </ul>
           </div>
           <div class="card sidebar-card">
-            <h3 class="card-label"><ion-icon name="cash-outline"></ion-icon> Cena</h3>
+            <h2 class="card-label"><ion-icon name="cash-outline"></ion-icon> Cena</h2>
             <ul>
               <li>Turnajový víkend: <span class="highlight">700 Kč</span> (+ volitelně 300 Kč za stravu)</li>
               <li>Sobotní program: <span class="highlight">200 Kč</span></li>
@@ -166,11 +179,11 @@
             <p style="margin-top:10px">Platba na místě v hotovosti. Zájem o stravu prosím zaškrtněte už v registraci.</p>
           </div>
           <div class="card sidebar-card">
-            <h3 class="card-label"><ion-icon name="people-outline"></ion-icon> Registrace v týmu</h3>
+            <h2 class="card-label"><ion-icon name="people-outline"></ion-icon> Registrace v týmu</h2>
             <p>Kapitán týmu založí tým a dostane <strong style="color:var(--white)">kód skupiny</strong>, který pak předá ostatním členům. Kód můžete vložit rovnou při registraci, nebo ho doplnit později ve svém profilu.</p>
           </div>
           <div class="card sidebar-card">
-            <h3 class="card-label"><ion-icon name="help-circle-outline"></ion-icon> Otázky?</h3>
+            <h2 class="card-label"><ion-icon name="help-circle-outline"></ion-icon> Otázky?</h2>
             <p>Co vzít s sebou a další praktické informace najdete na stránce <a href="/info" style="color:var(--hot-orange)">Praktické info</a>. Máte i přesto otázky? <a href="/kontakty" style="color:var(--hot-orange)">Kontaktujte nás</a>.</p>
           </div>
         </aside>

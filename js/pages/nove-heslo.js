@@ -63,5 +63,5 @@ resetForm.addEventListener('submit', async (e) => {
     return;
   }
 
-  window.location.href = '/profil';
+  window.location.replace('/profil'); // bez záznamu v historii — Zpět nevede zpět na formulář
 });

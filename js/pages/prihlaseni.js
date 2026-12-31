@@ -97,7 +97,7 @@ async function afterLogin(user) {
       console.error(err);
     }
   }
-  window.location.href = '/profil';
+  window.location.replace('/profil'); // bez záznamu v historii — Zpět nevede zpět na formulář
 }
 
 // Potvrzovací odkaz z e-mailu vede sem. Když je prošlý nebo už použitý,

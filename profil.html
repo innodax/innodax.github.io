@@ -12,7 +12,7 @@
   <link rel="icon" type="image/svg+xml" href="/img/logos/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/style.css" />
   <link rel="stylesheet" href="/css/registrace.css" />
   <link rel="stylesheet" href="/css/profil.css" />
@@ -35,13 +35,13 @@
       <div class="profil-layout">
 
         <div class="card profil-card" id="organizer-card" hidden>
-          <h3 class="card-label"><ion-icon name="clipboard-outline"></ion-icon> Organizace</h3>
+          <h2 class="card-label"><ion-icon name="clipboard-outline"></ion-icon> Organizace</h2>
           <p>Máte přístup k přehledu všech přihlášek, platbám a exportu.</p>
           <a href="/organizace" class="btn-secondary" style="margin-top:14px;align-self:flex-start">Přehled přihlášek →</a>
         </div>
 
         <div class="card profil-card" id="team-card" hidden>
-          <h3 class="card-label"><ion-icon name="people-outline"></ion-icon> Váš tým</h3>
+          <h2 class="card-label"><ion-icon name="people-outline"></ion-icon> Váš tým</h2>
           <p id="team-info"></p>
           <div id="team-message" class="form-message"></div>
 
@@ -135,7 +135,7 @@
         </form>
 
         <div class="card profil-card">
-          <h3 class="card-label"><ion-icon name="settings-outline"></ion-icon> Nastavení účtu</h3>
+          <h2 class="card-label"><ion-icon name="settings-outline"></ion-icon> Nastavení účtu</h2>
 
           <form id="phone-form" class="account-subform" novalidate>
             <div class="form-group">
@@ -156,7 +156,7 @@
           <form id="email-form" class="account-subform" novalidate>
             <div class="form-group">
               <label for="new-email">E-mailová adresa</label>
-              <input type="email" id="new-email" name="new-email" required />
+              <input type="email" id="new-email" name="new-email" autocomplete="email" required />
             </div>
             <div id="email-message" class="form-message"></div>
             <button type="submit" class="btn-secondary" id="email-submit-btn"><span class="btn-label">Změnit e-mail</span></button>

@@ -182,7 +182,7 @@ form.addEventListener('submit', async (e) => {
     } catch (err) {
       console.error(err);
     }
-    window.location.href = '/profil';
+    window.location.replace('/profil'); // bez záznamu v historii — Zpět nevede zpět na formulář
     return;
   }
 

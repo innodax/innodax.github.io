@@ -58,6 +58,9 @@
   pointer-events: none;
   animation: heroLogoFadeIn 3.75s ease-out 0.3s forwards;
 }
+@media (prefers-reduced-motion: reduce) {
+  .hero-logo-overlay { animation: none; opacity: 0.1; }
+}
 @keyframes heroLogoFadeIn {
   from { opacity: 0; }
   to { opacity: 0.1; }
