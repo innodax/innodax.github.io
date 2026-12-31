@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <!-- Přísná CSP: skripty jen z vlastní domény (knihovny jsou ve /vendor),
        spojení jen na náš Supabase projekt (adresa musí odpovídat js/supabase-config.js).
-       challenges.cloudflare.com = captcha Turnstile na registraci. -->
+       challenges.cloudflare.com = captcha Turnstile (js/captcha.js). -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://pdwcchlnuagbgauunnqr.supabase.co wss://pdwcchlnuagbgauunnqr.supabase.co; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'" />
   <title>Registrace – FokusRoll</title>
   <link rel="icon" type="image/svg+xml" href="/img/logos/favicon.svg" />
@@ -32,11 +32,11 @@
           <div class="form-row">
             <div class="form-group">
               <label for="firstname">Jméno *</label>
-              <input type="text" id="firstname" name="firstname" placeholder="Jana" required />
+              <input type="text" id="firstname" name="firstname" placeholder="Jana" maxlength="100" required />
             </div>
             <div class="form-group">
               <label for="lastname">Příjmení *</label>
-              <input type="text" id="lastname" name="lastname" placeholder="Nováková" required />
+              <input type="text" id="lastname" name="lastname" placeholder="Nováková" maxlength="100" required />
             </div>
           </div>
           <div class="form-group">
@@ -98,7 +98,7 @@
                 Zakládám nový tým
               </label>
               <div class="form-radio-sub" id="team-name-wrap" hidden>
-                <input type="text" id="team_name" name="team_name" placeholder="Název týmu" />
+                <input type="text" id="team_name" name="team_name" placeholder="Název týmu" maxlength="60" />
               </div>
               <label class="form-radio-option">
                 <input type="radio" name="team_mode" value="pozdeji" checked />
@@ -120,7 +120,7 @@
           </div>
           <div class="form-group">
             <label for="note">Poznámka</label>
-            <textarea id="note" name="note" placeholder="Máte speciální požadavky nebo dotazy?"></textarea>
+            <textarea id="note" name="note" maxlength="2000" placeholder="Máte speciální požadavky nebo dotazy?"></textarea>
           </div>
 
           <div class="form-group" style="margin-top:14px">
@@ -130,7 +130,7 @@
             </label>
           </div>
 
-          <div id="turnstile-widget"></div>
+          <div id="turnstile-widget" class="captcha"></div>
           <div id="submit-message" class="form-message"></div>
 
           <button type="submit" class="form-submit" id="submit-btn"><span class="btn-label">Odeslat registraci →</span></button>
@@ -138,8 +138,12 @@
 
         <div class="card reg-done" id="reg-done" hidden role="status">
           <h2>Ještě potvrďte e-mail</h2>
-          <p>Účet je založený. Na adresu <strong id="reg-done-email"></strong> jsme poslali odkaz pro potvrzení registrace.</p>
+          <p>Na adresu <strong id="reg-done-email"></strong> jsme poslali odkaz pro potvrzení registrace.</p>
           <p>Po kliknutí na odkaz se přihlaste a přihláška na turnaj se dokončí automaticky. Pokud e-mail nedorazí do pár minut, zkontrolujte složku se spamem.</p>
+          <p>Registrovali jste se s tímto e-mailem už dříve? Pak vám nový e-mail nepřijde – <a href="/prihlaseni">přihlaste se</a>, případně si <a href="/zapomenute-heslo" id="reg-done-forgot">obnovte heslo</a>, a přihlášku na turnaj vyplňte v profilu.</p>
+          <div id="reg-done-captcha" class="captcha"></div>
+          <div id="reg-done-message" class="form-message"></div>
+          <button type="button" class="btn-secondary" id="reg-done-resend"><span class="btn-label">Poslat e-mail znovu</span></button>
         </div>
 
         <aside class="reg-sidebar">
@@ -183,6 +187,7 @@
   <script src="/js/auth.js"></script>
   <script src="/js/registration-flow.js"></script>
   <script src="/js/forms.js"></script>
+  <script src="/js/captcha.js"></script>
   <script src="/js/pages/registrace.js"></script>
 </body>
 </html>

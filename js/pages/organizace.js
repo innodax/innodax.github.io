@@ -225,21 +225,38 @@ function renderAll() {
   renderTeams();
 }
 
+// Chyba se ukáže přímo u tlačítka v řádku (hláška nahoře nad statistikami
+// by u dlouhé tabulky byla mimo obrazovku). Po úspěchu se mění jen tohle
+// tlačítko, ne celá tabulka — focus klávesnice zůstane, kde byl.
 async function togglePayment(r, btn) {
+  const cell = btn.parentElement;
+  cell.querySelector('.org-row-error')?.remove();
   const next = r.payment_status === 'paid' ? 'unpaid' : 'paid';
+  // Vypnuté tlačítko prohlížeč odfokusuje — po uložení focus vrátíme.
+  const hadFocus = document.activeElement === btn;
   btn.disabled = true;
-  const { error } = await supabaseClient.rpc('organizer_set_payment_status', {
-    p_registration_id: r.registration_id,
-    p_status: next,
-  });
+  let error;
+  try {
+    ({ error } = await supabaseClient.rpc('organizer_set_payment_status', {
+      p_registration_id: r.registration_id,
+      p_status: next,
+    }));
+  } catch (err) {
+    error = err;
+  }
   btn.disabled = false;
   if (error) {
-    FormErrors.form(messageEl, 'Platbu se nepodařilo uložit. ' + translateDbError(error));
+    const msg = el('span', 'Neuloženo. ' + translateDbError(error), 'org-row-error');
+    msg.setAttribute('role', 'alert');
+    cell.appendChild(msg);
+    btn.focus();
     return;
   }
   r.payment_status = next;
+  btn.textContent = PAYMENT_LABELS[next];
+  btn.className = 'org-pay ' + next;
+  if (hadFocus) btn.focus();
   renderStats();
-  renderRows();
 }
 
 async function loadRegistrations() {
@@ -324,13 +341,34 @@ document.getElementById('export-btn').addEventListener('click', exportCsv);
 document.getElementById('export-incomplete-btn').addEventListener('click', exportIncompleteCsv);
 document.getElementById('reload-btn').addEventListener('click', loadRegistrations);
 
-(async () => {
-  if (!(await requireSession())) return;
-  if (!(await refreshOrganizerFlag())) {
+const accessMessageEl = document.getElementById('access-message');
+
+async function start() {
+  const isOrganizer = await refreshOrganizerFlag();
+  if (isOrganizer === null) {
+    // Výpadek sítě není „nemáte oprávnění“ — nabídnout opakování.
+    subEl.textContent = '';
+    FormErrors.form(accessMessageEl, 'Oprávnění se nepodařilo ověřit. Zkontrolujte připojení k internetu a zkuste to znovu.', {
+      label: 'Zkusit znovu',
+      onClick: async (btn) => {
+        FormErrors.busy(btn, true);
+        await start();
+      },
+    });
+    return;
+  }
+  accessMessageEl.className = 'form-message';
+  accessMessageEl.textContent = '';
+  if (!isOrganizer) {
     subEl.textContent = 'Tato stránka je jen pro organizátory. Pokud jím jste, požádejte o přidání oprávnění ke svému účtu.';
     return;
   }
   subEl.textContent = 'Kliknutím na stav platby ho přepnete. Údaje jsou osobní — export nesdílejte mimo organizační tým.';
   contentEl.hidden = false;
   await loadRegistrations();
+}
+
+(async () => {
+  if (!(await requireSession())) return;
+  await start();
 })();

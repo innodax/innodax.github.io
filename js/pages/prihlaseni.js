@@ -4,6 +4,8 @@ const messageEl = document.getElementById('form-message');
 const subtitleEl = document.getElementById('subtitle');
 const submitBtn = document.getElementById('submit-btn');
 const loginBox = document.querySelector('.login-box');
+// Captcha pro přihlášení i opakované odeslání potvrzovacího e-mailu.
+const captcha = setupCaptcha(document.getElementById('captcha'));
 
 function forgotUrl() {
   const email = form.email.value.trim();
@@ -22,12 +24,31 @@ function validate() {
 }
 
 async function resendConfirmation(btn) {
+  FormErrors.clearField(form.email);
+  if (!validateEmailField(form.email)) {
+    FormErrors.focusFirst(form);
+    return;
+  }
+  if (captcha.missing()) {
+    FormErrors.form(messageEl, CAPTCHA_MISSING_MESSAGE, { label: btn.textContent, onClick: resendConfirmation });
+    return;
+  }
   btn.disabled = true;
-  const { error } = await supabaseClient.auth.resend({
-    type: 'signup',
-    email: form.email.value.trim(),
-    options: { emailRedirectTo: window.location.origin + '/prihlaseni' },
-  });
+  let error;
+  try {
+    ({ error } = await supabaseClient.auth.resend({
+      type: 'signup',
+      email: form.email.value.trim(),
+      options: {
+        emailRedirectTo: window.location.origin + '/prihlaseni',
+        captchaToken: captcha.token(),
+      },
+    }));
+  } catch (err) {
+    error = err;
+  }
+  captcha.reset();
+  btn.disabled = false;
   if (error) {
     FormErrors.form(messageEl, translateAuthError(error));
   } else {
@@ -79,7 +100,21 @@ async function afterLogin(user) {
   window.location.href = '/profil';
 }
 
+// Potvrzovací odkaz z e-mailu vede sem. Když je prošlý nebo už použitý,
+// Supabase přidá do adresy #error=…&error_code=otp_expired. Adresu si
+// bereme z doby načtení (INITIAL_URL_HASH), klient ji po zpracování smaže.
+function showLinkError() {
+  const params = new URLSearchParams(INITIAL_URL_HASH.slice(1));
+  if (!params.get('error')) return;
+  history.replaceState(null, '', window.location.pathname + window.location.search);
+  FormErrors.form(messageEl, 'Odkaz z e-mailu je neplatný nebo vypršel. Pokud jste účet ještě nepotvrdili, zadejte e-mail a pošleme vám nový odkaz. Jinak se rovnou přihlaste.', {
+    label: 'Poslat nový potvrzovací e-mail',
+    onClick: resendConfirmation,
+  });
+}
+
 (async () => {
+  showLinkError();
   const { data: { session } } = await supabaseClient.auth.getSession();
   if (session) {
     subtitleEl.textContent = 'Už jste přihlášeni, přesměrovávám…';
@@ -91,6 +126,10 @@ form.addEventListener('submit', async (e) => {
   e.preventDefault();
   FormErrors.clear(form, messageEl);
   if (!validate()) return;
+  if (captcha.missing()) {
+    FormErrors.form(messageEl, CAPTCHA_MISSING_MESSAGE);
+    return;
+  }
 
   FormErrors.busy(submitBtn, true);
   let result;
@@ -98,10 +137,12 @@ form.addEventListener('submit', async (e) => {
     result = await supabaseClient.auth.signInWithPassword({
       email: form.email.value.trim(),
       password: form.password.value,
+      options: { captchaToken: captcha.token() },
     });
   } catch (err) {
     result = { error: err };
   }
+  captcha.reset();
 
   if (result.error) {
     showLoginError(result.error);

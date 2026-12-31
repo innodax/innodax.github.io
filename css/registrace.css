@@ -74,3 +74,6 @@
 .reg-done h2 { font-size: 1.4rem; margin: 0; }
 .reg-done p { font-size: 0.95rem; color: var(--light-gray); line-height: 1.7; margin: 0; }
 .reg-done strong { color: var(--white); word-break: break-all; }
+.reg-done a { color: var(--hot-orange); text-decoration: none; }
+.reg-done a:hover { text-decoration: underline; }
+.reg-done #reg-done-resend { align-self: flex-start; }

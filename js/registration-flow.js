@@ -18,6 +18,12 @@ const PAYMENT_LABELS = { paid: 'Zaplaceno', unpaid: 'Nezaplaceno' };
 // a při potvrzení e-mailu z mobilu se přihláška tiše ztratila).
 const PENDING_REGISTRATION_META_KEY = 'pending_registration';
 
+// Maximální délky polí — stejné jako check constrainty v supabase/schema.sql
+// a maxlength ve formulářích (registrace.html, profil.html). Bez kontroly
+// na frontendu by databáze vrátila jen obecnou chybu, u týmu a poznámky
+// navíc až po potvrzení e-mailu.
+const FIELD_LIMITS = { name: 100, teamName: 60, note: 2000 };
+
 function getPendingRegistration(user) {
   const pending = user?.user_metadata?.[PENDING_REGISTRATION_META_KEY];
   return pending && typeof pending === 'object' ? pending : null;

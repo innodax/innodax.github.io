@@ -762,3 +762,27 @@ button.is-busy::after {
 }
 .btn-secondary:hover { color: var(--white); border-color: var(--white); transform: translateY(-1px); }
 
+
+/* Místo pro captchu (js/captcha.js) — bez captchy nezabírá místo ani mezeru. */
+.captcha:empty { display: none; }
+
+/* Vypršelé přihlášení (js/auth.js, showSessionExpired) — pruh pod menu,
+   viditelný i při posunu stránky, formulář pod ním zůstává vyplněný. */
+.session-banner {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 900;
+  width: min(640px, calc(100% - 32px));
+  padding: 14px 18px;
+  border-radius: 10px;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  box-shadow: 0 8px 28px rgba(0,0,0,0.45);
+  background: #3a2424;
+  border: 1px solid rgba(220,60,60,0.5);
+  color: #ffd2d2;
+}
+.session-banner.success { background: #1f3326; border-color: rgba(70,180,110,0.5); color: #c9f2d8; }
+.session-banner a { color: var(--hot-orange); font-weight: 700; }

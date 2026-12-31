@@ -126,6 +126,12 @@ function applyPendingFields(pending) {
 // skutečnou přihlášku (poznámku, tým — tým o jednom členovi by se smazal).
 function showLoadError(error) {
   console.error(error);
+  // Přihlášení skončilo dřív, než se stránka načetla — formulář ještě nikdo
+  // nevyplnil, takže rovnou na přihlášení.
+  if (isSessionExpiredError(error)) {
+    window.location.replace('/prihlaseni');
+    return false;
+  }
   contentEl.hidden = true;
   subEl.textContent = '';
   FormErrors.form(loadErrorEl, 'Profil se nepodařilo načíst. Zkontrolujte připojení k internetu a zkuste to znovu.', {
@@ -238,6 +244,45 @@ async function loadAndRender() {
   return true;
 }
 
+// ─── Výsledek změny e-mailu ───
+// Odkazy z potvrzovacích e-mailů (viz emailForm níže) vedou sem. Supabase
+// přidá do adresy výsledek: #message=… (první ze dvou odkazů potvrzen),
+// #access_token=…&type=email_change (změna hotová) nebo #error=…. Adresu si
+// bereme z doby načtení (INITIAL_URL_HASH), klient ji po zpracování smaže.
+// Výsledek se uloží i do sessionStorage, kdyby odkaz otevřel nepřihlášený
+// prohlížeč — ukáže se po přihlášení.
+const EMAIL_CHANGE_RESULT_KEY = 'fr_email_change_result';
+
+function readEmailChangeResult() {
+  const params = new URLSearchParams(INITIAL_URL_HASH.slice(1));
+  let result = null;
+  if (params.get('error')) {
+    result = { ok: false, text: 'Odkaz pro změnu e-mailu je neplatný nebo vypršel. Pokud se adresa nezměnila, zadejte ji prosím znovu.' };
+  } else if (params.get('type') === 'email_change') {
+    result = { ok: true, text: 'E-mailová adresa byla změněna.' };
+  } else if (params.get('message')) {
+    result = { ok: true, text: 'Odkaz je potvrzený. Změnu ještě dokončete odkazem z e-mailu, který přišel na druhou adresu.' };
+  }
+  if (!result) return;
+  history.replaceState(null, '', window.location.pathname + window.location.search);
+  try { sessionStorage.setItem(EMAIL_CHANGE_RESULT_KEY, JSON.stringify(result)); } catch { /* soukromý režim */ }
+}
+
+function showEmailChangeResult() {
+  let result = null;
+  try {
+    result = JSON.parse(sessionStorage.getItem(EMAIL_CHANGE_RESULT_KEY));
+    sessionStorage.removeItem(EMAIL_CHANGE_RESULT_KEY);
+  } catch { /* soukromý režim */ }
+  if (!result) return;
+  const messageEl = document.getElementById('email-message');
+  if (result.ok) FormErrors.success(messageEl, result.text);
+  else FormErrors.form(messageEl, result.text);
+  messageEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+
+readEmailChangeResult();
+
 (async () => {
   const session = await requireSession();
   if (!session) return;
@@ -266,6 +311,7 @@ async function loadAndRender() {
   } else {
     await loadAndRender();
   }
+  if (!contentEl.hidden) showEmailChangeResult();
 })();
 
 // Chyba při uložení přihlášky: chyby kódu týmu (neplatný kód, plný tým)
@@ -291,6 +337,8 @@ form.addEventListener('submit', async (e) => {
   const teamName = form.team_name.value.trim();
   const inviteCode = form.invite_code.value.trim();
   if (teamMode === 'zalozit' && !teamName) FormErrors.field(form.team_name, 'Zadejte název týmu.');
+  else if (teamMode === 'zalozit') validateMaxLength(form.team_name, FIELD_LIMITS.teamName, 'Název týmu');
+  validateMaxLength(form.note, FIELD_LIMITS.note, 'Poznámka');
   if (teamMode === 'pripojit' && !inviteCode) FormErrors.field(form.invite_code, 'Zadejte kód týmu.');
   if (!form.category.value) FormErrors.field(form.category, 'Vyberte kategorii účasti.');
   if (FormErrors.focusFirst(form)) return;
@@ -359,9 +407,9 @@ document.getElementById('team-rename-btn').addEventListener('click', async () =>
     input.focus();
     return;
   }
-  if (newName.length > 60) {
+  if (newName.length > FIELD_LIMITS.teamName) {
     input.classList.add('input-error');
-    FormErrors.form(teamMessageEl, 'Název týmu může mít nejvýš 60 znaků.');
+    FormErrors.form(teamMessageEl, 'Název týmu může mít nejvýš ' + FIELD_LIMITS.teamName + ' znaků.');
     input.focus();
     return;
   }
@@ -451,7 +499,13 @@ emailForm.addEventListener('submit', async (e) => {
   // uživatele zatím zůstává na staré adrese.
   let error;
   try {
-    ({ error } = await supabaseClient.auth.updateUser({ email: newEmail }));
+    // Odkazy z potvrzovacích e-mailů vedou zpět sem, výsledek ukáže
+    // showEmailChangeResult() (bez emailRedirectTo by vedly na výchozí
+    // adresu ze Supabase, kde se nic nezobrazí).
+    ({ error } = await supabaseClient.auth.updateUser(
+      { email: newEmail },
+      { emailRedirectTo: window.location.origin + '/profil' }
+    ));
   } catch (err) {
     error = err;
   }

@@ -3,6 +3,7 @@ const form = document.getElementById('forgot-form');
 const messageEl = document.getElementById('form-message');
 const subtitleEl = document.getElementById('subtitle');
 const submitBtn = document.getElementById('submit-btn');
+const captcha = setupCaptcha(document.getElementById('captcha'));
 
 // E-mail předvyplněný z přihlašovací stránky (?email=…).
 const prefill = new URLSearchParams(window.location.search).get('email');
@@ -15,16 +16,22 @@ form.addEventListener('submit', async (e) => {
     FormErrors.focusFirst(form);
     return;
   }
+  if (captcha.missing()) {
+    FormErrors.form(messageEl, CAPTCHA_MISSING_MESSAGE);
+    return;
+  }
 
   FormErrors.busy(submitBtn, true);
   let error;
   try {
     ({ error } = await supabaseClient.auth.resetPasswordForEmail(form.email.value.trim(), {
       redirectTo: window.location.origin + '/nove-heslo',
+      captchaToken: captcha.token(),
     }));
   } catch (err) {
     error = err;
   }
+  captcha.reset();
   FormErrors.busy(submitBtn, false);
 
   if (error) {

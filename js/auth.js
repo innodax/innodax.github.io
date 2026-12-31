@@ -81,6 +81,11 @@ function authErrorCode(error) {
 
 function translateAuthError(error) {
   if (isNetworkError(error)) return NETWORK_ERROR_MESSAGE;
+  // Jen na stránkách s účtem — na přihlášení/registraci session není.
+  if (sessionUserId && isSessionExpiredError(error)) {
+    showSessionExpired();
+    return SESSION_EXPIRED_MESSAGE;
+  }
   const code = authErrorCode(error);
   // Supabase u slabého hesla posílá důvody (reasons): length, characters,
   // pwned (heslo se objevilo v únicích dat — jen u placeného plánu).
@@ -93,6 +98,74 @@ function translateAuthError(error) {
   return GENERIC_ERROR_MESSAGE;
 }
 
+// ─── Vypršelé přihlášení ───
+//
+// Na stránkách s účtem (profil, organizace) může přihlášení skončit, zatímco
+// je stránka otevřená: obnovení tokenu selže (odhlášení na jiném zařízení,
+// změna hesla…) nebo token vyprší. Uložení pak selže chybou oprávnění.
+// Místo obecné hlášky ukážeme pruh s odkazem na přihlášení v NOVÉM panelu —
+// vyplněný formulář tady zůstane, a jakmile se uživatel přihlásí, Supabase
+// klient se to dozví (sdílí přihlášení mezi panely) a akci jde zopakovat.
+const SESSION_EXPIRED_MESSAGE = 'Vaše přihlášení vypršelo. Přihlaste se prosím znovu.';
+
+// Kódy chyb, které znamenají neplatné/chybějící přihlášení: PostgREST
+// (PGRST301/303 = neplatný/prošlý JWT; 42501 = požadavek bez přihlášení
+// narazil na chybějící právo — přihlášený uživatel má práva na vše, co
+// stránky volají), Supabase Auth (session_not_found…).
+const SESSION_ERROR_CODES = [
+  'PGRST301', 'PGRST303', '42501',
+  'session_not_found', 'session_expired', 'refresh_token_not_found',
+  'refresh_token_already_used', 'bad_jwt', 'no_authorization',
+];
+
+let sessionUserId = null; // nastaví requireSession() — jen stránky s účtem
+let signingOut = false;
+let sessionBannerEl = null;
+
+function isSessionExpiredError(error) {
+  return error?.name === 'AuthSessionMissingError'
+    || SESSION_ERROR_CODES.includes(error?.code)
+    || /JWT expired/i.test(error?.message || '');
+}
+
+function showSessionExpired() {
+  if (!sessionUserId || signingOut) return;
+  if (!sessionBannerEl) {
+    sessionBannerEl = document.createElement('div');
+    sessionBannerEl.setAttribute('role', 'alert');
+    document.body.appendChild(sessionBannerEl);
+  }
+  const link = document.createElement('a');
+  link.href = '/prihlaseni';
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.textContent = 'Přihlaste se v novém panelu';
+  sessionBannerEl.className = 'session-banner';
+  sessionBannerEl.replaceChildren(
+    'Vaše přihlášení vypršelo. ', link,
+    ' – vyplněné údaje tady zůstanou a akci pak můžete zopakovat.'
+  );
+}
+
+function watchSession() {
+  supabaseClient.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_OUT') {
+      showSessionExpired();
+      return;
+    }
+    if (!session || !sessionBannerEl || sessionBannerEl.hidden) return;
+    if (session.user.id !== sessionUserId) {
+      // Přihlásil se někdo jiný — stránka patří jinému účtu, načíst znovu.
+      window.location.reload();
+      return;
+    }
+    sessionBannerEl.className = 'session-banner success';
+    sessionBannerEl.setAttribute('role', 'status');
+    sessionBannerEl.textContent = 'Jste znovu přihlášeni. Akci teď můžete zopakovat.';
+    setTimeout(() => { sessionBannerEl.hidden = true; }, 6000);
+  });
+}
+
 // Chyby z DB (RPC i přímé dotazy): vlastní hlášky z `raise exception`
 // (SQLSTATE P0001) jsou česky a pro uživatele (např. „Tým je už plný…“),
 // ty ukážeme, jak jsou. Cokoliv jiného (porušené omezení, oprávnění…) je
@@ -100,6 +173,10 @@ function translateAuthError(error) {
 function translateDbError(error) {
   if (error?.code === 'P0001' && error.message) return error.message;
   if (isNetworkError(error)) return NETWORK_ERROR_MESSAGE;
+  if (sessionUserId && isSessionExpiredError(error)) {
+    showSessionExpired();
+    return SESSION_EXPIRED_MESSAGE;
+  }
   console.error(error);
   return GENERIC_ERROR_MESSAGE;
 }
@@ -128,6 +205,10 @@ async function requireSession() {
     window.location.replace('/prihlaseni');
     return null;
   }
+  if (!sessionUserId) {
+    sessionUserId = session.user.id;
+    watchSession();
+  }
   return session;
 }
 
@@ -137,9 +218,21 @@ async function requireSession() {
 // rozhoduje vždy databáze (is_organizer() uvnitř organizer_* funkcí).
 const ORGANIZER_FLAG_KEY = 'fr_is_organizer';
 
+//
+// Vrací true/false, nebo null, když se to nepodařilo zjistit (výpadek sítě):
+// výpadek není odpověď „ne“ — příznak v menu se pak nemění.
 async function refreshOrganizerFlag() {
-  const { data, error } = await supabaseClient.rpc('is_organizer');
-  const isOrganizer = !error && data === true;
+  let data, error;
+  try {
+    ({ data, error } = await supabaseClient.rpc('is_organizer'));
+  } catch (err) {
+    error = err;
+  }
+  if (error) {
+    console.error(error);
+    return null;
+  }
+  const isOrganizer = data === true;
   try {
     if (isOrganizer) localStorage.setItem(ORGANIZER_FLAG_KEY, '1');
     else localStorage.removeItem(ORGANIZER_FLAG_KEY);
@@ -147,7 +240,25 @@ async function refreshOrganizerFlag() {
   return isOrganizer;
 }
 
+// Odhlášení. Knihovna supabase-js při chybě sítě (server nedostupný)
+// přihlášení v prohlížeči NESMAŽE a jen vrátí chybu — a to ani se
+// scope: 'local'. Na sdíleném počítači by účet zůstal přihlášený, i když
+// stránka vypadá odhlášeně. Proto ho v tom případě smažeme z úložiště sami
+// (klíč sb-<projekt>-auth-token). Token na serveru pak sám vyprší.
 async function signOutAndClear() {
+  signingOut = true;
   try { localStorage.removeItem(ORGANIZER_FLAG_KEY); } catch { /* viz výše */ }
-  await supabaseClient.auth.signOut();
+  let error;
+  try {
+    ({ error } = await supabaseClient.auth.signOut());
+  } catch (err) {
+    error = err;
+  }
+  if (error) {
+    console.error(error);
+    const key = supabaseClient.auth.storageKey;
+    try {
+      [key, key + '-user', key + '-code-verifier'].forEach((k) => localStorage.removeItem(k));
+    } catch { /* viz výše */ }
+  }
 }

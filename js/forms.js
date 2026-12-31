@@ -147,6 +147,14 @@ function setupFilledState(root) {
   return () => fields.forEach(sync);
 }
 
+// Délka pole (bez mezer na krajích) nad limit → chyba u pole. Pole mají
+// i maxlength, tohle je pojistka (např. vyplnění prohlížečem nebo skriptem).
+function validateMaxLength(input, max, what) {
+  if (input.value.trim().length > max) {
+    FormErrors.field(input, what + ' může mít nejvýš ' + max + ' znaků.');
+  }
+}
+
 // Telefon: 9 číslic bez předvolby. Při psaní i vložení (často zkopírované
 // z kontaktů jako „+420 601 234 567“) odstraníme mezery a ostatní znaky
 // a uříznutou předvolbu přepneme ve výběru vedle. Pole proto NESMÍ mít

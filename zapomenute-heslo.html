@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex" />
   <!-- Přísná CSP: skripty jen z vlastní domény (knihovny jsou ve /vendor),
        spojení jen na náš Supabase projekt (adresa musí odpovídat js/supabase-config.js).
-       challenges.cloudflare.com = captcha Turnstile na registraci. -->
+       challenges.cloudflare.com = captcha Turnstile (js/captcha.js). -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://pdwcchlnuagbgauunnqr.supabase.co wss://pdwcchlnuagbgauunnqr.supabase.co; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'" />
   <title>Zapomenuté heslo – FokusRoll</title>
   <link rel="icon" type="image/svg+xml" href="/img/logos/favicon.svg" />
@@ -32,6 +32,7 @@
           <label for="email">E-mail</label>
           <input type="email" id="email" name="email" placeholder="vas@email.cz" autocomplete="email" required />
         </div>
+        <div id="captcha" class="captcha"></div>
         <button type="submit" class="login-submit" id="submit-btn"><span class="btn-label">Odeslat odkaz pro obnovení</span></button>
       </form>
 
@@ -49,6 +50,7 @@
   <script src="/js/supabase-client.js"></script>
   <script src="/js/auth.js"></script>
   <script src="/js/forms.js"></script>
+  <script src="/js/captcha.js"></script>
   <script src="/js/pages/zapomenute-heslo.js"></script>
 </body>
 </html>

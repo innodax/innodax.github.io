@@ -7,12 +7,19 @@ const SUPABASE_ANON_KEY = 'sb_publishable_8iro3YpExtHqbZ1zwvij6g_sehTmIcx';
 
 const EVENT_YEAR = 2027;
 
-// Ochrana registrace proti botům/spamu (Cloudflare Turnstile — zdarma).
-// TODO: až založíš Turnstile widget (dash.cloudflare.com → Turnstile →
-// Add site, typ "Managed"), vlož sem jeho Site key (veřejný, do frontendu
-// patří). Secret key se pak zadává v Supabase Dashboardu → Authentication →
-// Attack Protection → CAPTCHA, tam se drží v tajnosti.
-// Dokud tu zůstane "TODO...", registrace funguje i bez captcha ověření.
+// Ochrana proti botům/spamu (Cloudflare Turnstile — zdarma), viz js/captcha.js.
+// Captchu mají registrace, přihlášení, zapomenuté heslo i opakované
+// odeslání potvrzovacího e-mailu.
+//
+// POSTUP — v tomhle pořadí, jinak se nikdo nepřihlásí:
+//   1) dash.cloudflare.com → Turnstile → Add widget (typ "Managed", domény
+//      fokusroll.wz.cz, innodax.github.io, localhost) → Site key vložit sem
+//      (je veřejný, do frontendu patří).
+//   2) Nahrát web s novým klíčem na hosting a ověřit, že se captcha ukazuje.
+//   3) TEPRVE PAK Supabase Dashboard → Authentication → Attack Protection →
+//      Enable Captcha protection → Turnstile → Secret key (tajný, jen tam).
+//      Od té chvíle Supabase bez captchy odmítne přihlášení i obnovu hesla.
+// Dokud tu zůstane "TODO...", formuláře fungují bez captchy.
 const TURNSTILE_SITE_KEY = 'TODO_TURNSTILE_SITE_KEY';
 
 // Maximální počet hráčů v týmu (včetně kapitána). Jen pro zobrazení

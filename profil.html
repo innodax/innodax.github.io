@@ -46,7 +46,7 @@
           <div id="team-message" class="form-message"></div>
 
           <div id="team-rename-wrap" class="team-rename-wrap" hidden>
-            <input type="text" id="team-rename-input" class="team-input" placeholder="Nový název týmu" />
+            <input type="text" id="team-rename-input" class="team-input" placeholder="Nový název týmu" maxlength="60" />
             <button type="button" id="team-rename-btn" class="btn-secondary"><span class="btn-label">Přejmenovat</span></button>
           </div>
 
@@ -76,7 +76,7 @@
                 Založit nový tým
               </label>
               <div class="form-radio-sub" id="team-name-wrap" hidden>
-                <input type="text" id="team_name" name="team_name" placeholder="Název týmu" />
+                <input type="text" id="team_name" name="team_name" placeholder="Název týmu" maxlength="60" />
               </div>
               <label class="form-radio-option">
                 <input type="radio" name="team_mode" value="pripojit" />
@@ -119,7 +119,7 @@
           </div>
           <div class="form-group">
             <label for="note">Poznámka</label>
-            <textarea id="note" name="note"></textarea>
+            <textarea id="note" name="note" maxlength="2000"></textarea>
           </div>
           <div class="form-group">
             <label>Stav platby</label>

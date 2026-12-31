@@ -100,6 +100,7 @@
 .org-pay.unpaid { color: var(--light-gray); border-color: var(--evil-gray); }
 .org-pay:hover { opacity: 0.8; }
 .org-pay:disabled { opacity: 0.5; cursor: wait; }
+.org-row-error { display: block; margin-top: 6px; max-width: 200px; font-size: 0.75rem; line-height: 1.4; color: #ff9a9a; }
 
 /* ── Týmy ── */
 .org-subheading { font-size: 1.4rem; font-weight: 700; color: var(--white); margin: 48px 0 16px; }

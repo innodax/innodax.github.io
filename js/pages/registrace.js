@@ -17,38 +17,17 @@ setupPhoneInput(form.phone_number, form.phone_prefix);
 setupFilledState(form);
 setupTeamSection(form, teamSection, 'pozdeji');
 
-// ─── Captcha (Cloudflare Turnstile) ───
-// Dokud je TURNSTILE_SITE_KEY jen TODO placeholder, captcha se nenačte vůbec
-// (ani skript od Cloudflare) a signUp proběhne bez ní (viz supabase-config.js).
-const turnstileEnabled = typeof TURNSTILE_SITE_KEY === 'string' && !TURNSTILE_SITE_KEY.startsWith('TODO');
-let turnstileToken = null;
-
-function resetTurnstile() {
-  // Token je jednorázový, po každém pokusu je potřeba nový.
-  if (turnstileEnabled && window.turnstile) window.turnstile.reset();
-  turnstileToken = null;
-}
-
-if (turnstileEnabled) {
-  const script = document.createElement('script');
-  script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-  script.async = true;
-  script.addEventListener('load', () => {
-    window.turnstile.render('#turnstile-widget', {
-      sitekey: TURNSTILE_SITE_KEY,
-      callback: (token) => { turnstileToken = token; },
-      'expired-callback': () => { turnstileToken = null; },
-    });
-  });
-  document.head.appendChild(script);
-}
+// Captcha (Cloudflare Turnstile), viz js/captcha.js.
+const captcha = setupCaptcha(document.getElementById('turnstile-widget'));
 
 // ─── Odeslání ───
 
 // Všechny chyby najednou, každá u svého pole. Vrací true, když je vše v pořádku.
 function validate() {
   if (!form.firstname.value.trim()) FormErrors.field(form.firstname, 'Zadejte jméno.');
+  else validateMaxLength(form.firstname, FIELD_LIMITS.name, 'Jméno');
   if (!form.lastname.value.trim()) FormErrors.field(form.lastname, 'Zadejte příjmení.');
+  else validateMaxLength(form.lastname, FIELD_LIMITS.name, 'Příjmení');
   validateEmailField(form.email);
   if (!isValidPhoneNumber(form.phone_number.value.trim())) {
     FormErrors.field(form.phone_number, 'Zadejte telefonní číslo bez mezer – přesně 9 číslic.');
@@ -63,9 +42,11 @@ function validate() {
 
   if (!form.category.value) FormErrors.field(form.category, 'Vyberte kategorii účasti.');
   const teamMode = form.team_mode.value;
-  if (!teamSection.hidden && teamMode === 'zalozit' && !form.team_name.value.trim()) {
-    FormErrors.field(form.team_name, 'Zadejte název týmu.');
+  if (!teamSection.hidden && teamMode === 'zalozit') {
+    if (!form.team_name.value.trim()) FormErrors.field(form.team_name, 'Zadejte název týmu.');
+    else validateMaxLength(form.team_name, FIELD_LIMITS.teamName, 'Název týmu');
   }
+  validateMaxLength(form.note, FIELD_LIMITS.note, 'Poznámka');
   if (!teamSection.hidden && teamMode === 'pripojit' && !form.invite_code.value.trim()) {
     FormErrors.field(form.invite_code, 'Zadejte kód týmu.');
   }
@@ -109,8 +90,41 @@ function showSignUpError(error) {
 // Po úspěšné registraci (čeká se na potvrzení e-mailu) formulář nahradí
 // potvrzení s dalším krokem — místo zelené hlášky nad vyprázdněným
 // formulářem, kterou by uživatel snadno přehlédl.
+//
+// Supabase u e-mailu, který už má účet, vrací stejnou odpověď jako u nového
+// (nesmí prozradit, že účet existuje) a e-mail nepošle — proto je v textu
+// i rada pro ty, kdo se registrovali už dřív, a tlačítko pro nové odeslání.
 function showRegistrationDone(email) {
   document.getElementById('reg-done-email').textContent = email;
+  document.getElementById('reg-done-forgot').href = '/zapomenute-heslo?email=' + encodeURIComponent(email);
+  const resendBtn = document.getElementById('reg-done-resend');
+  const resendMessageEl = document.getElementById('reg-done-message');
+  // Supabase se zapnutou captchou ji chce i u opakovaného odeslání.
+  const resendCaptcha = setupCaptcha(document.getElementById('reg-done-captcha'));
+  resendBtn.addEventListener('click', async () => {
+    if (resendCaptcha.missing()) {
+      FormErrors.form(resendMessageEl, CAPTCHA_MISSING_MESSAGE);
+      return;
+    }
+    FormErrors.busy(resendBtn, true);
+    let error;
+    try {
+      ({ error } = await supabaseClient.auth.resend({
+        type: 'signup',
+        email,
+        options: {
+          emailRedirectTo: window.location.origin + '/prihlaseni',
+          captchaToken: resendCaptcha.token(),
+        },
+      }));
+    } catch (err) {
+      error = err;
+    }
+    resendCaptcha.reset();
+    FormErrors.busy(resendBtn, false);
+    if (error) FormErrors.form(resendMessageEl, translateAuthError(error));
+    else FormErrors.success(resendMessageEl, 'E-mail jsme poslali znovu. Zkontrolujte schránku, případně i spam.');
+  });
   form.hidden = true;
   document.getElementById('reg-done').hidden = false;
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -121,8 +135,8 @@ form.addEventListener('submit', async (e) => {
   FormErrors.clear(form, messageEl);
   if (!validate()) return;
 
-  if (turnstileEnabled && !turnstileToken) {
-    FormErrors.form(messageEl, 'Potvrďte prosím, že nejste robot.');
+  if (captcha.missing()) {
+    FormErrors.form(messageEl, CAPTCHA_MISSING_MESSAGE);
     return;
   }
 
@@ -144,7 +158,7 @@ form.addEventListener('submit', async (e) => {
           [PENDING_REGISTRATION_META_KEY]: pending,
         },
         emailRedirectTo: window.location.origin + '/prihlaseni',
-        captchaToken: turnstileToken || undefined,
+        captchaToken: captcha.token(),
       },
     }));
   } catch (err) {
@@ -152,7 +166,7 @@ form.addEventListener('submit', async (e) => {
   }
 
   if (error) {
-    resetTurnstile();
+    captcha.reset();
     FormErrors.busy(submitBtn, false);
     showSignUpError(error);
     return;

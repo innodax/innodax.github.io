@@ -68,3 +68,6 @@
 }
 .login-forgot a { color: var(--hot-orange); text-decoration: none; }
 .login-forgot a:hover { text-decoration: underline; }
+
+/* Hláška nad formulářem (např. neplatný odkaz z e-mailu) — odstup od pole. */
+.login-box > .form-message.visible { margin-bottom: 18px; }
