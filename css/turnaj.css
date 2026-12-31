@@ -14,10 +14,9 @@
   .herni-system-logo { order: -1; max-width: 160px; margin: 0 auto; }
 }
 
-.icon-list { list-style: none; display: flex; flex-direction: column; gap: 7px; margin-top: 16px; }
-.icon-list li { font-size: 0.95rem; color: var(--light-gray); display: flex; align-items: baseline; gap: 10px; line-height: 1.6; }
-.icon-list li::before { color: var(--hot-orange); flex-shrink: 0; }
-.icon-list--check li::before { content: '✔'; font-size: 0.75rem; }
+/* .icon-list základ ve style.css; tady jen větší písmo a odsazení. */
+.icon-list { margin-top: 16px; }
+.icon-list li { font-size: 0.95rem; line-height: 1.6; }
 
 .h-timeline { margin-top: 48px; }
 .h-timeline-inner {
@@ -96,8 +95,6 @@
   .h-dot { margin-bottom: 0; margin-top: 0; }
   .h-card { flex: 1; }
 }
-
-.section-body { font-size: 0.9rem; color: var(--light-gray); line-height: 1.7; }
 
 #sec-jak-funguje, #sec-pro-koho, #sec-herni-system, #sec-prubeh-kol {
   scroll-margin-top: calc(var(--nav-height) + 12px);

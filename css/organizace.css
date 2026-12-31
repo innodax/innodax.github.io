@@ -100,7 +100,7 @@
 .org-pay.unpaid { color: var(--light-gray); border-color: var(--evil-gray); }
 .org-pay:hover { opacity: 0.8; }
 .org-pay:disabled { opacity: 0.5; cursor: wait; }
-.org-row-error { display: block; margin-top: 6px; max-width: 200px; font-size: 0.75rem; line-height: 1.4; color: #ff9a9a; }
+.org-row-error { display: block; margin-top: 6px; max-width: 200px; font-size: 0.75rem; line-height: 1.4; color: var(--error-red); }
 
 /* ── Týmy ── */
 .org-subheading { font-size: 1.4rem; font-weight: 700; color: var(--white); margin: 48px 0 16px; }
@@ -121,7 +121,7 @@
 }
 .org-team ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 0.88rem; color: var(--light-gray); }
 .org-muted { font-size: 0.8rem; font-weight: 400; color: var(--light-gray); }
-.org-warning { font-size: 0.8rem; color: #ff9a9a; margin-bottom: 8px; }
+.org-warning { font-size: 0.8rem; color: var(--error-red); margin-bottom: 8px; }
 
 /* ── Nedokončené přihlášky ── */
 .org-subheading-row {
@@ -145,4 +145,4 @@
   border: 1px solid;
 }
 .org-status.muted { color: var(--light-gray); border-color: var(--evil-gray); }
-.org-status.warning { color: #ff9a9a; border-color: rgba(220,60,60,0.4); background: rgba(220,60,60,0.12); }
+.org-status.warning { color: var(--error-red); border-color: var(--error-border); background: var(--error-bg); }

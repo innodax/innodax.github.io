@@ -20,11 +20,8 @@
 
 /* team-section je jen obalový div (kvůli show/hide), ne přímé dítě
    .reg-form, takže nedostává jeho gap: 18px automaticky — musí mít vlastní.
-   [hidden] přebíjí display:flex zpátky na none, jinak by autorské CSS
-   potlačilo výchozí prohlížečové [hidden] { display: none } a sekce by
-   se přes atribut hidden už nedala schovat. */
+   Schování přes atribut hidden řeší globální [hidden] ve style.css. */
 #team-section { display: flex; flex-direction: column; gap: 18px; }
-#team-section[hidden] { display: none; }
 
 .phone-input-row { display: flex; gap: 8px; }
 .phone-input-row select { flex: 0 0 192px; }
@@ -70,7 +67,6 @@
 
 /* Potvrzení po odeslání registrace (místo formuláře). */
 .reg-done { gap: 12px; align-self: start; }
-.reg-done[hidden] { display: none; }
 .reg-done h2 { font-size: 1.4rem; margin: 0; }
 .reg-done p { font-size: 0.95rem; color: var(--light-gray); line-height: 1.7; margin: 0; }
 .reg-done strong { color: var(--white); word-break: break-all; }

@@ -9,10 +9,8 @@
 
 /* team-mode-section je jen obalový div (kvůli show/hide podle kategorie),
    ne přímé dítě .reg-form, takže nedostává jeho gap: 18px automaticky.
-   [hidden] musí mít vyšší specificitu než #team-mode-section samotné,
-   jinak by autorské display:flex přebilo výchozí [hidden] { display:none }. */
+   Schování přes atribut hidden řeší globální [hidden] ve style.css. */
 #team-mode-section { display: flex; flex-direction: column; gap: 18px; }
-#team-mode-section[hidden] { display: none; }
 
 /* Na úzkém mobilu se tlačítko zalomí pod pole (jinak stránka přetékala). */
 .team-rename-wrap { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
@@ -29,7 +27,7 @@
   outline: none;
 }
 .team-input:focus { border-color: var(--hot-orange); }
-.team-input.input-error { border-color: #ff9a9a; }
+.team-input.input-error { border-color: var(--error-red); }
 #team-message { margin-top: 14px; }
 
 .team-members-list {
@@ -62,7 +60,7 @@
   font-family: 'Inter', sans-serif;
   transition: color 0.15s, border-color 0.15s;
 }
-.team-member-remove:hover { color: #ff9a9a; border-color: #ff9a9a; }
+.team-member-remove:hover { color: var(--error-red); border-color: var(--error-red); }
 
 .cancel-registration-btn {
   display: block;
@@ -79,7 +77,7 @@
   text-decoration: underline;
   transition: color 0.15s;
 }
-.cancel-registration-btn:hover { color: #ff9a9a; }
+.cancel-registration-btn:hover { color: var(--error-red); }
 
 .account-subform { display: flex; flex-direction: column; gap: 14px; margin-top: 18px; }
 .account-subform:first-of-type { margin-top: 14px; }
@@ -99,8 +97,8 @@
 .account-delete-btn {
   align-self: flex-start;
   background: none;
-  border: 1px solid #ff9a9a;
-  color: #ff9a9a;
+  border: 1px solid var(--error-red);
+  color: var(--error-red);
   border-radius: 8px;
   padding: 9px 16px;
   font-family: 'Inter', sans-serif;
@@ -108,6 +106,6 @@
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
 }
-.account-delete-btn:hover { background: #ff9a9a; color: var(--dark-gray); }
+.account-delete-btn:hover { background: var(--error-red); color: var(--dark-gray); }
 .account-delete-btn:disabled { opacity: 0.6; cursor: default; }
 .team-member-transfer:hover { color: var(--hot-orange); border-color: var(--hot-orange); }

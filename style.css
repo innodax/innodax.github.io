@@ -31,6 +31,10 @@
      text moc tmavý (kontrast 2,7 : 1, minimum je 4,5 : 1) — zůstává jen na
      čáry a rámečky. #8f8f8f má na tmavém pozadí 4,9 : 1. */
   --muted-gray: #8f8f8f;
+  /* Chyby a nevratné akce: text/rámeček, pozadí a rámeček hlášky. */
+  --error-red: #ff9a9a;
+  --error-bg: rgba(220,60,60,0.12);
+  --error-border: rgba(220,60,60,0.4);
 
   --nav-height: 64px;
   --max-w: 1280px;
@@ -562,6 +566,18 @@ footer {
 }
 .card-label ion-icon { font-size: 1rem; flex-shrink: 0; display: block; }
 
+/* ─── SDÍLENÉ OBSAHOVÉ PRVKY (info, turnaj, úvod) ─── */
+.section-body { font-size: 0.9rem; color: var(--light-gray); line-height: 1.7; }
+
+.icon-list { list-style: none; display: flex; flex-direction: column; gap: 7px; }
+.icon-list li { font-size: 0.9rem; color: var(--light-gray); display: flex; align-items: baseline; gap: 10px; }
+.icon-list li::before { color: var(--hot-orange); flex-shrink: 0; }
+.icon-list--check li::before { content: '✔'; font-size: 0.75rem; }
+
+/* Vložená mapa; poměr stran si nastavuje každá stránka sama. */
+.map-embed { border-radius: 16px; overflow: hidden; border: 1px solid var(--evil-gray); }
+.map-embed iframe { width: 100%; height: 100%; border: 0; display: block; }
+
 /* ─── FORM (shared base for login/registration/profile forms) ─── */
 .form-group { display: flex; flex-direction: column; gap: 6px; }
 .form-group label { font-size: 0.85rem; font-weight: 600; color: var(--light-gray); }
@@ -664,8 +680,8 @@ footer {
 
 .form-group input:not([type="checkbox"]):not([type="radio"]).input-error,
 .form-group select.input-error,
-.form-group textarea.input-error { outline-color: #ff9a9a; }
-.form-radio-option input.input-error { border-color: #ff9a9a; }
+.form-group textarea.input-error { outline-color: var(--error-red); }
+.form-radio-option input.input-error { border-color: var(--error-red); }
 /* Chyba přímo pod polem (FormErrors v js/forms.js). Selektor zahrnuje
    i .page-header p varianty — registrace je uvnitř .page-header, jehož
    obecný styl odstavců by jinak přebil velikost i barvu. */
@@ -673,7 +689,7 @@ footer {
 .page-header p.field-error {
   font-size: 0.82rem;
   line-height: 1.45;
-  color: #ff9a9a;
+  color: var(--error-red);
   margin: 0;
   max-width: none;
 }
@@ -746,7 +762,7 @@ button.is-busy::after {
   display: none;
 }
 .form-message.visible { display: block; }
-.form-message.error { background: rgba(220,60,60,0.12); border: 1px solid rgba(220,60,60,0.4); color: #ff9a9a; }
+.form-message.error { background: var(--error-bg); border: 1px solid var(--error-border); color: var(--error-red); }
 .form-message.success { background: rgba(70,180,110,0.12); border: 1px solid rgba(70,180,110,0.4); color: #8fe0b0; }
 
 .btn-primary {
