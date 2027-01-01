@@ -192,7 +192,15 @@ function watchSession() {
 // (SQLSTATE P0001) jsou česky a pro uživatele (např. „Tým je už plný…“),
 // ty ukážeme, jak jsou. Cokoliv jiného (porušené omezení, oprávnění…) je
 // technické — uživateli obecnou hlášku, detail jen do konzole.
+// Unikátní index na název týmu (souběh: trigger v DB to jinak hlídá sám
+// a vrací P0001 s hláškou) — viz supabase/schema.sql.
+const TEAM_NAME_TAKEN_MESSAGE = 'Tým s tímto názvem už existuje. Zvolte jiný název.';
+function isTeamNameTaken(error) {
+  return error?.code === '23505' && String(error.message || '').includes('teams_name_per_year_key');
+}
+
 function translateDbError(error) {
+  if (isTeamNameTaken(error)) return TEAM_NAME_TAKEN_MESSAGE;
   if (error?.code === 'P0001' && error.message) {
     // Starší verze DB funkce (před úpravou schema.sql) ještě píše „kód skupiny“.
     return error.message.replace('kód skupiny', 'kód týmu');
@@ -209,6 +217,7 @@ function translateDbError(error) {
 // Ke kterému poli formuláře DB chyba patří. DB funkce ho posílají v hint
 // (`raise exception ... using hint = 'invite_code'`), viz supabase/schema.sql.
 function dbErrorField(error) {
+  if (isTeamNameTaken(error)) return 'team_name';
   return error?.code === 'P0001' && error.hint ? error.hint : null;
 }
 

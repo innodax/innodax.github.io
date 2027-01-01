@@ -172,6 +172,35 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute procedure public.handle_new_user();
 
+-- Název týmu je v rámci ročníku jedinečný (bez ohledu na velká/malá písmena
+-- a mezery na okrajích). Trigger vrátí srozumitelnou hlášku (hint team_name
+-- → web ji ukáže u pole s názvem) při založení i přejmenování; SECURITY
+-- DEFINER, protože RLS uživateli cizí týmy nezobrazí. Unikátní index je
+-- pojistka pro souběh (dva lidé zakládají stejný název ve stejné chvíli).
+create function public.guard_unique_team_name()
+returns trigger
+language plpgsql
+security definer set search_path = public
+as $$
+begin
+  if exists (
+    select 1 from public.teams
+    where event_year = new.event_year
+      and lower(btrim(name)) = lower(btrim(new.name))
+      and id <> new.id
+  ) then
+    raise exception 'Tým s tímto názvem už existuje. Zvolte jiný název.' using hint = 'team_name';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger before_team_name_change
+  before insert or update of name on public.teams
+  for each row execute procedure public.guard_unique_team_name();
+
+create unique index teams_name_per_year_key on public.teams (event_year, lower(btrim(name)));
+
 -- Maximální počet hráčů v týmu (včetně kapitána). Na jednom místě, ať se
 -- limit mění jen tady.
 create function public.max_team_size()

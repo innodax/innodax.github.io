@@ -205,7 +205,11 @@ html { scrollbar-gutter: stable; }
 }
 
 .account-delete { display: flex; flex-direction: column; gap: 10px; }
-.account-delete > p { font-size: 0.85rem; color: var(--light-gray); }
+/* Obyčejný text v kartách (Program, Tým bez přihlášky, Platba…) stejně
+   jako text ve zbytku webu (.section-body) — jinak zdědí bílé základní
+   písmo stránky a je větší a výraznější. */
+.profil-card > p:not([class]) { font-size: 0.9rem; color: var(--light-gray); line-height: 1.7; }
+.profil-card.account-delete > p { font-size: 0.85rem; color: var(--light-gray); }
 .account-delete-btn {
   align-self: flex-start;
   background: none;

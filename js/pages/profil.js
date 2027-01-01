@@ -596,8 +596,7 @@ document.getElementById('team-rename-form').addEventListener('submit', async (e)
   const input = document.getElementById('team-rename-input');
   const btn = document.getElementById('team-rename-btn');
   const newName = input.value.trim();
-  FormErrors.clearField(input);
-  teamMessageEl.className = 'form-message';
+  FormErrors.clear(e.currentTarget, teamMessageEl);
   if (!currentTeamId) return;
   // Chyba u pole (aria-invalid + aria-describedby), ne v boxu nahoře.
   if (!newName) FormErrors.field(input, 'Zadejte nový název týmu.');
@@ -611,7 +610,13 @@ document.getElementById('team-rename-form').addEventListener('submit', async (e)
   const { error } = await supabaseClient.from('teams').update({ name: newName }).eq('id', currentTeamId);
   FormErrors.busy(btn, false);
   if (error) {
-    FormErrors.form(teamMessageEl, translateDbError(error));
+    // Obsazený název (hlídá DB) patří k poli, ostatní chyby do boxu.
+    if (dbErrorField(error) === 'team_name') {
+      FormErrors.field(input, translateDbError(error));
+      input.focus();
+    } else {
+      FormErrors.form(teamMessageEl, translateDbError(error));
+    }
     return;
   }
   await loadAndRender({ keepForm: true });
