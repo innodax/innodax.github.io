@@ -505,6 +505,11 @@ declare
 begin
   v_team_id := public.my_team_id(p_event_year);
 
+  -- Zámek týmu: souběžný odchod člena (guard_captain_leaving zamyká
+  -- totéž) počká, a uvidí už nového kapitána — jinak by šlo předat
+  -- kapitánství hráči, který právě odchází.
+  perform 1 from public.teams where id = v_team_id for update;
+
   if v_team_id is null or not exists (
     select 1 from public.teams where id = v_team_id and created_by = auth.uid()
   ) then
@@ -546,6 +551,11 @@ begin
   if tg_op = 'UPDATE' and new.team_id is not distinct from old.team_id then
     return new;
   end if;
+
+  -- Zámek týmu (stejně jako transfer_team_captain a připojení): souběžné
+  -- předání kapitánství nebo odchod posledních členů se seřadí za sebe
+  -- a kontrola níže vidí jejich výsledek.
+  perform 1 from public.teams where id = old.team_id for update;
 
   if exists (select 1 from public.teams where id = old.team_id and created_by = old.profile_id)
      and exists (
