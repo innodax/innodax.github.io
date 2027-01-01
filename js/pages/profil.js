@@ -186,7 +186,7 @@ async function loadTeamMembers(isCaptain) {
       }
       // Databáze po odebrání vygeneruje nový kód týmu — načíst ho znovu.
       await loadAndRender({ keepForm: true });
-      FormErrors.success(teamMessageEl, name + ' už není v týmu. Kód týmu se změnil, nový je výše.');
+      FormErrors.success(teamMessageEl, name + ' už není v týmu. Kód týmu se změnil.');
     }));
 
     manageLi.appendChild(actions);

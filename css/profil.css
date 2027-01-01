@@ -89,10 +89,32 @@ html { scrollbar-gutter: stable; }
 
 /* Oddíly v kartách (Přehled: členové; Správa: kód, název, spoluhráči,
    odchod) — oddělené tenkou čarou. */
-.team-section { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--evil-gray); }
-.team-manage .card-label + .team-section,
-.team-manage .card-label + .team-section[hidden] + .team-section,
-.team-manage .card-label + .team-section[hidden] + .team-section[hidden] + .team-section { margin-top: 6px; padding-top: 0; border-top: none; }
+/* Jako .form-divider: nadpis 8 px pod čarou, nad čarou větší mezera. */
+.team-section { display: flex; flex-direction: column; gap: 8px; margin-top: 28px; padding-top: 8px; border-top: 1px solid var(--evil-gray); }
+/* Ve Správě jsou některé oddíly skryté (kód, název a spoluhráči jen pro
+   kapitána) — čára jen mezi dvěma viditelnými, první viditelný bez ní. */
+/* Nadpisy oddílů pod oddělovačem (Členové, Kód pro spoluhráče, Název
+   týmu, Spoluhráči) stejně jako „Ostatní údaje“ v přihlášce (.form-divider). */
+.team-section .form-label-static,
+.team-section > .form-group > label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-gray);
+}
+/* Popisek nad seznamem (Členové, Spoluhráči) od seznamu trochu odsadit,
+   ať s ním nesplývá. */
+.team-section > .form-label-static + ul { margin-top: -5px; }
+/* Viditelná mezera nadpis → obsah má být všude stejná (~16 px). Jméno
+   v seznamu má nad písmeny ~7 px prázdného řádku, pole s rámečkem ne —
+   proto seznam o kus výš (záporný okraj) a pole o kus níž (gap 10 px). */
+.team-section > .form-group { gap: 10px; }
+/* V Přehledu je první vždy kapitán se štítkem, jehož rámeček sahá výš než písmena. */
+.team-section > .form-label-static + .team-members-list { margin-top: 1px; }
+.team-manage-list li:first-child { padding-top: 0; }
+.team-manage .team-section { margin-top: 6px; padding-top: 0; border-top: none; }
+.team-manage .team-section:not([hidden]) ~ .team-section { margin-top: 28px; padding-top: 8px; border-top: 1px solid var(--evil-gray); }
 .team-row { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
 .team-row-value { display: inline-flex; align-items: center; gap: 14px; }
 .team-code {
@@ -152,10 +174,9 @@ html { scrollbar-gutter: stable; }
   gap: 10px 16px;
   font-size: 0.95rem;
   color: var(--light-gray);
-  padding: 12px 0;
-  border-top: 1px solid var(--evil-gray);
+  padding: 6px 0;
 }
-.team-members-list li:first-child { border-top: none; padding-top: 4px; }
+.team-members-list li:first-child { padding-top: 0; }
 .team-members-list li:last-child { padding-bottom: 0; }
 .team-member-name { display: inline-flex; align-items: center; gap: 10px; min-width: 0; word-break: break-word; }
 .team-member-name strong { color: var(--white); font-weight: 700; }
