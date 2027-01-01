@@ -11,7 +11,7 @@ const paymentEl = document.getElementById('filter-payment');
 // ─── Záložky ───
 // Každá má adresu /administrace#<název>. Panely nemají id shodné s kotvou,
 // takže prohlížeč nikam neskáče. Neznámou kotvu (#obsah) ignorují.
-const TABS = ['prehled', 'uzivatele', 'prihlasky', 'tymy', 'trojice'];
+const TABS = ['prehled', 'uzivatele', 'prihlasky', 'tymy', 'trojice', 'program'];
 const DEFAULT_TAB = 'prehled';
 const tabsEl = document.getElementById('org-tabs');
 const panelsEl = document.getElementById('org-panels');
@@ -55,6 +55,8 @@ let incompleteAccounts = [];
 let accounts = [];
 // Trojice vypravěčů turnaje (organizer_trios): jen ID, jména jsou v accounts.
 let trios = [];
+// Hry doprovodného programu (organizer_games), i nezveřejněné.
+let games = [];
 
 // Proč účet nemá přihlášku — pořadí odpovídá tomu, co je potřeba udělat:
 // nepotvrzený e-mail → připomenout potvrzení; čekající údaje → přihláška
@@ -344,6 +346,7 @@ function renderAll() {
   renderTeams();
   renderUsers();
   renderTrios();
+  renderGames();
   if (detailEl.open) renderDetail();
 }
 
@@ -437,12 +440,13 @@ async function refreshAccounts() {
   if (detailEl.open) renderDetail();
 }
 
-// Role a trojice spolu souvisí (odebrání role uvolní trojici, trojice je
-// vidět v detailu) — po změně obnovit obojí.
+// Role, trojice a hry spolu souvisí (odebrání role uvolní trojice i hry,
+// obojí je vidět v detailu) — po změně obnovit všechno.
 async function refreshStorytellers() {
-  await Promise.all([fetchAccounts(), fetchTrios()]);
+  await Promise.all([fetchAccounts(), fetchTrios(), fetchGames()]);
   renderUsers();
   renderTrios();
+  renderGames();
   if (trioEditorEl.open) renderTrioOptions();
   if (detailEl.open) renderDetail();
 }
@@ -514,7 +518,6 @@ const BLOCKS = [
   { key: 'sunday', label: 'Neděle', round: 'Finále', time: '9:00–13:00' },
 ];
 const BLOCK_LABELS = Object.fromEntries(BLOCKS.map((b) => [b.key, b.label]));
-const GAME_TYPE_LABELS = { rpg: 'RPG', larp: 'Larp' };
 
 let detailId = null;
 let savingRole = false;
@@ -585,7 +588,7 @@ function blockText(b) {
 }
 
 function gameText(g) {
-  return g.title + ' (' + (GAME_TYPE_LABELS[g.type] || g.type) + ')';
+  return g.title + ' (' + (GAME_TYPE_LABELS[g.type] || g.type) + ', ' + formatGameTime(g) + (g.published === false ? ', skrytá' : '') + ')';
 }
 
 function renderDetail() {
@@ -776,8 +779,11 @@ function teamsWithoutTrio() {
 }
 
 function tournamentStorytellers() {
-  return accounts
-    .filter((a) => a.runs_tournament)
+  return sortedByName(accounts.filter((a) => a.runs_tournament));
+}
+
+function sortedByName(list) {
+  return list
     .sort((a, b) => a.last_name.localeCompare(b.last_name, 'cs') || a.first_name.localeCompare(b.first_name, 'cs'));
 }
 
@@ -790,7 +796,8 @@ function renderTriosHead() {
   }), el('th', 'Tým'), el('th', 'Akce'));
 }
 
-function trioPersonCell(id) {
+// Vypravěč s ikonou detailu. hasRole: má roli, kterou k tomu potřebuje?
+function storytellerCell(id, hasRole, roleName) {
   const td = el('td');
   if (!id) {
     td.appendChild(el('span', NO_STORYTELLER, 'org-muted'));
@@ -802,7 +809,7 @@ function trioPersonCell(id) {
   if (account) person.appendChild(detailButton(account));
   td.appendChild(person);
   // Jen po ručním zásahu v Supabase — web při odebrání role trojici uvolní.
-  if (account && !account.runs_tournament) td.appendChild(el('p', 'Nemá roli „Vede turnaj“.', 'org-warning'));
+  if (account && !hasRole(account)) td.appendChild(el('p', 'Nemá roli „' + roleName + '“.', 'org-warning'));
   return td;
 }
 
@@ -845,7 +852,7 @@ function renderTrios() {
   }
   trios.forEach((t) => {
     const tr = el('tr');
-    tr.append(...BLOCKS.map((b) => trioPersonCell(t[b.key + '_id'])));
+    tr.append(...BLOCKS.map((b) => storytellerCell(t[b.key + '_id'], (a) => a.runs_tournament, 'Vede turnaj')));
 
     const team = el('td');
     if (t.team_id) {
@@ -1038,6 +1045,385 @@ document.getElementById('trio-cancel').addEventListener('click', () => trioEdito
 document.getElementById('trio-new-btn').addEventListener('click', () => openTrioEditor(null));
 renderTriosHead();
 
+// ─── Doprovodný program ───
+const gamesMessageEl = document.getElementById('games-message');
+const gamesResultEl = document.getElementById('games-result');
+const gamesSearchEl = document.getElementById('games-search');
+const gamesStateEl = document.getElementById('games-filter-state');
+const gamesTypeEl = document.getElementById('games-filter-type');
+const gameEditorEl = document.getElementById('game-editor');
+const gameTitleEl = document.getElementById('game-editor-title');
+const gameFormEl = document.getElementById('game-form');
+const gameEditorMessageEl = document.getElementById('game-editor-message');
+const gameSaveBtn = document.getElementById('game-save');
+
+// Obvyklé termíny programu — rychlá volba v okně. Jiný se zadá ručně.
+const GAME_SLOTS = [
+  { day: 'saturday', from: '14:00', to: '18:00' },
+  { day: 'saturday', from: '19:00', to: '23:00' },
+];
+
+// Pole formuláře; klíče = hint chyb z organizer_save_game.
+const GAME_FIELDS = {
+  title: document.getElementById('game-title'),
+  type: document.getElementById('game-type'),
+  description: document.getElementById('game-description'),
+  time: document.getElementById('game-term'),
+  storyteller: document.getElementById('game-storyteller'),
+  capacity: document.getElementById('game-capacity'),
+};
+const gameDayEl = document.getElementById('game-day');
+const gameFromEl = document.getElementById('game-from');
+const gameToEl = document.getElementById('game-to');
+const gamePublishedEl = document.getElementById('game-published');
+
+// Stejně jako fetchTrios: samostatná chyba, zbytek administrace běží dál.
+let gamesRequest = 0;
+let gamesError = null;
+async function fetchGames() {
+  const request = ++gamesRequest;
+  let data, error;
+  try {
+    ({ data, error } = await supabaseClient.rpc('organizer_games', { p_event_year: EVENT_YEAR }));
+  } catch (err) {
+    error = err;
+  }
+  if (request !== gamesRequest) return;
+  gamesError = error ? translateDbError(error) : null;
+  if (!error) games = data || [];
+}
+
+function filteredGames() {
+  const q = normalizeSearch(gamesSearchEl.value.trim());
+  const qCompact = q.replace(/\s+/g, '');
+  const state = gamesStateEl.value;
+  return games.filter((g) => {
+    if (state === 'published' && !g.published) return false;
+    if (state === 'hidden' && g.published) return false;
+    if (state === 'no-storyteller' && g.storyteller_id) return false;
+    if (state === 'no-time' && g.starts_at) return false;
+    if (gamesTypeEl.value && g.type !== gamesTypeEl.value) return false;
+    const account = accountById(g.storyteller_id);
+    return matchesSearch([g.title, account && storytellerLabel(account)], q, qCompact);
+  });
+}
+
+function gameButton(label, g, onClick) {
+  const btn = el('button', label, 'btn-secondary');
+  btn.type = 'button';
+  btn.setAttribute('aria-label', label + ': ' + g.title + ', ' + formatGameTime(g));
+  btn.addEventListener('click', () => onClick(btn));
+  return btn;
+}
+
+function renderGames() {
+  const ready = !gamesError && accounts.length > 0;
+  // Po chybě nechat poslední načtená data, jen když nějaká jsou.
+  document.getElementById('games-content').hidden = !ready && !(games.length && accounts.length);
+  if (ready) gamesMessageEl.className = 'form-message';
+  else FormErrors.form(gamesMessageEl, 'Hry se nepodařilo načíst. ' + (gamesError || 'Chybí seznam uživatelů.'));
+
+  const published = games.filter((g) => g.published);
+  const sum = (key) => published.reduce((total, g) => total + g[key], 0);
+  document.getElementById('games-stats').replaceChildren(...[
+    ['Zveřejněné', published.length],
+    ['Skryté', games.length - published.length],
+    ['Bez vypravěče', games.filter((g) => !g.storyteller_id).length],
+    ['Bez termínu', games.filter((g) => !g.starts_at).length],
+    ['Obsazená místa', sum('taken') + ' / ' + sum('capacity')],
+  ].map(([label, value]) => {
+    const tile = el('div', null, 'org-stat');
+    tile.append(el('span', String(value), 'org-stat-value'), el('span', label, 'org-stat-label'));
+    return tile;
+  }));
+
+  const rows = filteredGames();
+  document.getElementById('games-count').textContent = games.length ? 'Zobrazeno ' + rows.length + ' z ' + games.length + ' her.' : '';
+  const body = document.getElementById('games-rows');
+  body.textContent = '';
+  if (rows.length === 0) {
+    const tr = el('tr');
+    const td = el('td', games.length ? 'Filtru neodpovídá žádná hra.' : 'Zatím žádné hry.', 'org-empty');
+    td.colSpan = 6;
+    tr.appendChild(td);
+    body.appendChild(tr);
+    return;
+  }
+  rows.forEach((g) => {
+    const tr = el('tr');
+    const name = el('td');
+    name.append(el('strong', g.title), el('span', GAME_TYPE_LABELS[g.type] || g.type, 'org-nick'));
+    tr.appendChild(name);
+    tr.appendChild(el('td', formatGameTime(g), g.starts_at ? '' : 'org-muted'));
+    tr.appendChild(storytellerCell(g.storyteller_id, (a) => a.runs_program, 'Vede doprovodný program'));
+    tr.appendChild(el('td', g.taken + ' / ' + g.capacity));
+    const state = el('td');
+    state.appendChild(el('span', g.published ? 'zveřejněná' : 'skrytá', 'org-status ' + (g.published ? 'ok' : 'muted')));
+    tr.appendChild(state);
+
+    const actions = el('div', null, 'org-trio-actions');
+    const edit = gameButton('Upravit', g, () => openGameEditor(g));
+    edit.dataset.gameEdit = g.id;
+    actions.append(edit, gameButton('Kopírovat', g, () => openGameEditor(g, { copy: true })), gameButton('Smazat', g, (btn) => deleteGame(g, btn)));
+    const actionsTd = el('td');
+    actionsTd.appendChild(actions);
+    tr.appendChild(actionsTd);
+    body.appendChild(tr);
+  });
+}
+
+function focusGameButton(gameId) {
+  const btn = [...document.querySelectorAll('[data-game-edit]')].find((b) => b.dataset.gameEdit === gameId)
+    || document.getElementById('game-new-btn');
+  btn.focus();
+}
+
+async function deleteGame(g, btn) {
+  if (g.taken > 0) {
+    FormErrors.form(gamesResultEl, 'Hru „' + g.title + '“ nejde smazat, jsou na ni přihlášení hráči (' + g.taken + ').');
+    return;
+  }
+  if (!confirm('Smazat hru „' + g.title + '“ (' + formatGameTime(g) + ')? Tento krok nejde vrátit.')) return;
+  FormErrors.busy(btn, true);
+  let error;
+  try {
+    ({ error } = await supabaseClient.rpc('organizer_delete_game', { p_game_id: g.id, p_version: g.version }));
+  } catch (err) {
+    error = err;
+  }
+  await refreshStorytellers(); // i po chybě — hra se mohla mezitím změnit
+  if (error) FormErrors.form(gamesResultEl, translateDbError(error));
+  else FormErrors.success(gamesResultEl, 'Hra je smazaná.');
+  focusGameButton(g.id);
+}
+
+// ── Okno Nová hra / Upravit ──
+// Hra, jak vypadala při otevření (null = nová nebo kopie). Ukládá se s její
+// verzí: když se mezitím změnila, databáze uložení odmítne.
+let editedGame = null;
+// Hodnoty formuláře po otevření — pozná neuložené změny.
+let gameFormBefore = '';
+
+function slotLabel(slot) {
+  return formatGameTime({ starts_at: eventTime(slot.day, slot.from), ends_at: eventTime(slot.day, slot.to) });
+}
+
+function setupGameForm() {
+  GAME_FIELDS.time.replaceChildren(
+    new Option('čas upřesníme', ''),
+    ...GAME_SLOTS.map((slot, i) => new Option(slotLabel(slot), 'slot-' + i)),
+    new Option('Jiný termín…', 'custom'),
+  );
+  gameDayEl.replaceChildren(...EVENT_DAYS.map((d) => new Option(d.label, d.key)));
+}
+
+// Termín hry → výběr (obvyklý termín, jinak ruční zadání).
+function fillGameTerm(g) {
+  GAME_FIELDS.time.value = '';
+  gameDayEl.value = 'saturday';
+  gameFromEl.value = '';
+  gameToEl.value = '';
+  if (!g?.starts_at) return;
+  const from = eventDateParts(g.starts_at);
+  const to = eventDateParts(g.ends_at);
+  const day = EVENT_DAYS.find((d) => d.date === from.date);
+  const slot = GAME_SLOTS.findIndex((x) => x.day === day?.key && x.from === from.time && x.to === to.time);
+  GAME_FIELDS.time.value = slot >= 0 ? 'slot-' + slot : 'custom';
+  // Den mimo akci (ruční zásah v Supabase) zůstane nevybraný — je potřeba zvolit.
+  gameDayEl.value = day ? day.key : '';
+  gameFromEl.value = from.time;
+  gameToEl.value = to.time;
+}
+
+// Zadaný termín: { start, end } (null = čas upřesníme), nebo { error, field }.
+function readGameTerm() {
+  const term = GAME_FIELDS.time.value;
+  if (!term) return { start: null, end: null };
+  if (term !== 'custom') {
+    const slot = GAME_SLOTS[Number(term.slice('slot-'.length))];
+    return { start: eventTime(slot.day, slot.from), end: eventTime(slot.day, slot.to) };
+  }
+  if (!gameDayEl.value) return { error: 'Vyberte den.', field: gameDayEl };
+  if (!gameFromEl.value) return { error: 'Zadejte začátek.', field: gameFromEl };
+  if (!gameToEl.value) return { error: 'Zadejte konec.', field: gameToEl };
+  const start = eventTime(gameDayEl.value, gameFromEl.value);
+  const end = eventTime(gameDayEl.value, gameToEl.value);
+  if (end <= start) return { error: 'Konec musí být po začátku.', field: gameToEl };
+  return { start, end };
+}
+
+// Nabídka vypravěčů. Současný v ní zůstane, i když mu role chybí.
+function fillGameStorytellers(selectedId) {
+  const list = sortedByName(accounts.filter((a) => a.runs_program));
+  const options = [new Option(NO_STORYTELLER, '')];
+  if (selectedId && !list.some((a) => a.profile_id === selectedId)) {
+    options.push(new Option(storytellerLabel(accountById(selectedId)) + ' – nemá roli „Vede doprovodný program“', selectedId));
+  }
+  options.push(...list.map((a) => new Option(storytellerLabel(a), a.profile_id)));
+  GAME_FIELDS.storyteller.replaceChildren(...options);
+  GAME_FIELDS.storyteller.value = selectedId || '';
+}
+
+// Co vybraný vypravěč vede ve stejnou dobu: jiné hry a bloky turnaje.
+// Navazující termíny (konec = začátek) kolize nejsou.
+function gameCollisions() {
+  const id = GAME_FIELDS.storyteller.value;
+  const { start, end, error } = readGameTerm();
+  if (!id || error || !start) return [];
+  const overlaps = (from, to) => from < end && to > start;
+  const otherGames = games.filter((g) => g.storyteller_id === id && g.id !== editedGame?.id && g.starts_at
+    && overlaps(new Date(g.starts_at), new Date(g.ends_at)));
+  const blocks = BLOCKS.filter((b) => {
+    const [from, to] = b.time.split('–');
+    return trios.some((t) => t[b.key + '_id'] === id) && overlaps(eventTime(b.key, from), eventTime(b.key, to));
+  });
+  return [
+    ...otherGames.map((g) => 'hru „' + g.title + '“ (' + formatGameTime(g) + ')'),
+    ...blocks.map((b) => 'turnaj (' + b.label + ' ' + b.time + ')'),
+  ];
+}
+
+// Přepočítat, co na vybraných hodnotách závisí.
+function updateGameForm() {
+  document.getElementById('game-custom-time').hidden = GAME_FIELDS.time.value !== 'custom';
+  const collisions = gameCollisions();
+  const box = document.getElementById('game-collision');
+  box.hidden = collisions.length === 0;
+  box.textContent = collisions.length ? 'Vypravěč ve stejnou dobu vede ' + collisions.join(' a ') + '.' : '';
+}
+
+function gameFormState() {
+  return JSON.stringify([...Object.values(GAME_FIELDS), gameDayEl, gameFromEl, gameToEl].map((f) => f.value).concat(gamePublishedEl.checked));
+}
+
+function openGameEditor(g, { copy = false } = {}) {
+  editedGame = copy ? null : g;
+  gamesResultEl.className = 'form-message';
+  FormErrors.clear(gameFormEl, gameEditorMessageEl);
+  gameTitleEl.textContent = copy ? 'Kopie hry' : g ? 'Upravit hru' : 'Nová hra';
+  GAME_FIELDS.title.value = g?.title || '';
+  GAME_FIELDS.type.value = g?.type || 'rpg';
+  GAME_FIELDS.description.value = g?.description || '';
+  GAME_FIELDS.capacity.value = g?.capacity || '';
+  // Kopie: stejná hra v jiném termínu — skrytá, termín se vybere znovu.
+  fillGameTerm(copy ? null : g);
+  const keepStoryteller = g && (!copy || accountById(g.storyteller_id)?.runs_program);
+  fillGameStorytellers(keepStoryteller ? g.storyteller_id : null);
+  const locked = !copy && g?.published && g.taken > 0;
+  gamePublishedEl.checked = !copy && !!g?.published;
+  gamePublishedEl.disabled = locked;
+  document.getElementById('game-published-hint').textContent = locked
+    ? 'Nejde skrýt, jsou na ni přihlášení hráči (' + g.taken + ').'
+    : 'Hráči ji uvidí v profilu v záložce Program.';
+  updateGameForm();
+  gameFormBefore = gameFormState();
+  gameEditorEl.showModal();
+  gameFormEl.scrollTop = 0;
+  gameTitleEl.focus();
+  document.body.style.overflow = 'hidden';
+}
+
+// Zavření bez uložení: na rozepsané změny se zeptat.
+function requestCloseGameEditor() {
+  if (gameSaveBtn.disabled) return; // právě se ukládá
+  if (gameFormState() !== gameFormBefore && !confirm('Zavřít bez uložení? Změny se ztratí.')) return;
+  gameEditorEl.close();
+}
+
+function validateGameForm() {
+  if (!GAME_FIELDS.title.value.trim()) FormErrors.field(GAME_FIELDS.title, 'Zadejte název hry.');
+  validateMaxLength(GAME_FIELDS.title, 100, 'Název');
+  validateMaxLength(GAME_FIELDS.description, 2000, 'Popis');
+  const term = readGameTerm();
+  if (term.error) FormErrors.field(term.field, term.error);
+  const capacity = Number(GAME_FIELDS.capacity.value);
+  if (!Number.isInteger(capacity) || capacity < 1 || capacity > 100) {
+    FormErrors.field(GAME_FIELDS.capacity, 'Zadejte celé číslo od 1 do 100.');
+  } else if (editedGame && capacity < editedGame.taken) {
+    FormErrors.field(GAME_FIELDS.capacity, 'Na hru už je přihlášeno ' + editedGame.taken + ', kapacita nemůže být nižší.');
+  }
+  return !FormErrors.focusFirst(gameFormEl);
+}
+
+async function saveGame(e) {
+  e.preventDefault();
+  if (gameSaveBtn.disabled) return;
+  FormErrors.clear(gameFormEl, gameEditorMessageEl);
+  if (!validateGameForm()) return;
+  const g = editedGame;
+  if (g && gameFormState() === gameFormBefore) { // beze změny
+    gameEditorEl.close();
+    return;
+  }
+  const collisions = gameCollisions();
+  if (collisions.length && !confirm('Vypravěč ve stejnou dobu vede ' + collisions.join(' a ') + '. Přesto uložit?')) return;
+
+  const { start, end } = readGameTerm();
+  FormErrors.busy(gameSaveBtn, true);
+  let error;
+  try {
+    ({ error } = await supabaseClient.rpc('organizer_save_game', {
+      p_event_year: EVENT_YEAR,
+      p_game_id: g ? g.id : null,
+      p_version: g ? g.version : null,
+      p_type: GAME_FIELDS.type.value,
+      p_title: GAME_FIELDS.title.value.trim(),
+      p_description: GAME_FIELDS.description.value.trim() || null,
+      p_capacity: Number(GAME_FIELDS.capacity.value),
+      p_starts_at: start && start.toISOString(),
+      p_ends_at: end && end.toISOString(),
+      p_storyteller_id: GAME_FIELDS.storyteller.value || null,
+      p_published: gamePublishedEl.checked,
+    }));
+  } catch (err) {
+    error = err;
+  }
+  await refreshStorytellers(); // i po chybě — ať kolize a výpis odpovídají skutečnosti
+  FormErrors.busy(gameSaveBtn, false);
+
+  if (error) {
+    updateGameForm();
+    const field = GAME_FIELDS[dbErrorField(error)];
+    if (field) {
+      FormErrors.field(field, translateDbError(error));
+      FormErrors.focusFirst(gameFormEl);
+      return;
+    }
+    // Hra se od otevření okna změnila: další uložení by odmítla taky.
+    const changed = g && games.find((x) => x.id === g.id)?.version !== g.version;
+    FormErrors.form(gameEditorMessageEl, 'Neuloženo. ' + translateDbError(error)
+      + (changed ? ' Zavřete toto okno a úpravu otevřete znovu.' : ''));
+    return;
+  }
+  FormErrors.success(gamesResultEl, g ? 'Hra je uložená.' : 'Hra je vytvořená.');
+  gameEditorEl.close();
+}
+
+setupGameForm();
+gameFormEl.addEventListener('submit', saveGame);
+gameFormEl.addEventListener('input', updateGameForm);
+gameEditorEl.addEventListener('close', () => {
+  document.body.style.overflow = '';
+  focusGameButton(editedGame?.id);
+});
+// Escape: nejdřív dotaz na neuložené změny (událost cancel prohlížeč napodruhé
+// zrušit nedovolí, proto i keydown).
+gameEditorEl.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  e.preventDefault();
+  requestCloseGameEditor();
+});
+gameEditorEl.addEventListener('cancel', (e) => {
+  e.preventDefault();
+  requestCloseGameEditor();
+});
+document.getElementById('game-editor-close').addEventListener('click', requestCloseGameEditor);
+document.getElementById('game-cancel').addEventListener('click', requestCloseGameEditor);
+document.getElementById('game-new-btn').addEventListener('click', () => openGameEditor(null));
+gamesSearchEl.addEventListener('input', renderGames);
+gamesStateEl.addEventListener('change', renderGames);
+gamesTypeEl.addEventListener('change', renderGames);
+
 let loadingRegistrations = false;
 
 async function loadRegistrations() {
@@ -1055,6 +1441,7 @@ async function loadRegistrations() {
     supabaseClient.rpc('organizer_incomplete_accounts', { p_event_year: EVENT_YEAR }),
     fetchAccounts(),
     fetchTrios(),
+    fetchGames(),
   ]);
   loadingRegistrations = false;
   FormErrors.busy(reloadBtn, false);

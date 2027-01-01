@@ -45,6 +45,7 @@
             <li><a href="#prihlasky" data-tab="prihlasky"><ion-icon name="clipboard-outline" aria-hidden="true"></ion-icon><span>Přihlášky</span></a></li>
             <li><a href="#tymy" data-tab="tymy"><ion-icon name="people-outline" aria-hidden="true"></ion-icon><span>Týmy</span></a></li>
             <li><a href="#trojice" data-tab="trojice"><ion-icon name="book-outline" aria-hidden="true"></ion-icon><span>Trojice</span></a></li>
+            <li><a href="#program" data-tab="program"><ion-icon name="dice-outline" aria-hidden="true"></ion-icon><span>Program</span></a></li>
           </ul>
         </nav>
 
@@ -206,6 +207,60 @@
             </div>
           </div>
 
+          <div data-panel="program" hidden>
+            <h2 class="org-panel-title" tabindex="-1">Doprovodný program</h2>
+            <p class="org-intro">Hráči vidí jen zveřejněné hry. Skrytou hru vidí jen organizátoři a její vypravěč.</p>
+            <div id="games-message" class="form-message"></div>
+            <div id="games-result" class="form-message"></div>
+            <div id="games-content">
+              <div class="org-stats" id="games-stats"></div>
+              <div class="org-subheading-row">
+                <h3 class="org-subheading">Hry</h3>
+                <button type="button" class="form-submit org-small-submit" id="game-new-btn">Nová hra</button>
+              </div>
+              <div class="org-toolbar">
+                <div class="form-group org-search">
+                  <label for="games-search">Hledat</label>
+                  <input type="search" id="games-search" placeholder="Název, vypravěč…" />
+                </div>
+                <div class="form-group">
+                  <label for="games-filter-state">Stav</label>
+                  <select id="games-filter-state">
+                    <option value="">Všechny</option>
+                    <option value="published">Zveřejněné</option>
+                    <option value="hidden">Skryté</option>
+                    <option value="no-storyteller">Bez vypravěče</option>
+                    <option value="no-time">Bez termínu</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="games-filter-type">Typ</label>
+                  <select id="games-filter-type">
+                    <option value="">Všechny</option>
+                    <option value="rpg">RPG</option>
+                    <option value="larp">Larp</option>
+                  </select>
+                </div>
+              </div>
+              <p class="org-count" id="games-count" role="status"></p>
+              <div class="org-table-wrap">
+                <table class="org-table">
+                  <thead>
+                    <tr>
+                      <th>Hra</th>
+                      <th>Termín</th>
+                      <th>Vypravěč</th>
+                      <th>Obsazeno</th>
+                      <th>Stav</th>
+                      <th>Akce</th>
+                    </tr>
+                  </thead>
+                  <tbody id="games-rows"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
         </div>
       </div>
     </div>
@@ -239,6 +294,70 @@
     </form>
   </dialog>
 
+  <!-- Nová hra / úprava (openGameEditor v js/pages/administrace.js). -->
+  <dialog class="org-detail" id="game-editor" aria-labelledby="game-editor-title">
+    <div class="org-detail-head">
+      <h2 id="game-editor-title" tabindex="-1"></h2>
+      <button type="button" class="org-icon-btn" id="game-editor-close" aria-label="Zavřít"><ion-icon name="close-outline" aria-hidden="true"></ion-icon></button>
+    </div>
+    <form class="org-detail-body" id="game-form" novalidate>
+      <div class="org-dialog-fields">
+        <div class="form-group">
+          <label for="game-title">Název</label>
+          <input type="text" id="game-title" maxlength="100" autocomplete="off" />
+        </div>
+        <div class="form-group">
+          <label for="game-type">Typ</label>
+          <select id="game-type">
+            <option value="rpg">RPG</option>
+            <option value="larp">Larp</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="game-description">Popis (nepovinné)</label>
+          <textarea id="game-description" rows="5" maxlength="2000"></textarea>
+        </div>
+        <div class="form-group">
+          <label for="game-term">Termín</label>
+          <select id="game-term"></select>
+        </div>
+        <!-- Jen pro „Jiný termín“. -->
+        <div class="org-time-row" id="game-custom-time" hidden>
+          <div class="form-group">
+            <label for="game-day">Den</label>
+            <select id="game-day"></select>
+          </div>
+          <div class="form-group">
+            <label for="game-from">Od</label>
+            <input type="time" id="game-from" />
+          </div>
+          <div class="form-group">
+            <label for="game-to">Do</label>
+            <input type="time" id="game-to" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="game-storyteller">Vypravěč</label>
+          <select id="game-storyteller"></select>
+        </div>
+        <div class="org-collision" id="game-collision" role="status" hidden></div>
+        <div class="form-group">
+          <label for="game-capacity">Kapacita (počet hráčů)</label>
+          <input type="number" id="game-capacity" min="1" max="100" step="1" inputmode="numeric" />
+        </div>
+        <label class="org-switch-row">
+          <span><strong>Zveřejněná</strong><span class="org-muted" id="game-published-hint"></span></span>
+          <input type="checkbox" class="org-switch" id="game-published" role="switch" />
+        </label>
+      </div>
+      <div id="game-editor-message" class="form-message"></div>
+      <div class="org-dialog-actions">
+        <button type="button" class="btn-secondary" id="game-cancel">Zrušit</button>
+        <button type="submit" class="form-submit org-small-submit" id="game-save"><span class="btn-label">Uložit</span></button>
+      </div>
+    </form>
+  </dialog>
+
   </main>
 
   <div id="footer-placeholder"></div>
@@ -252,6 +371,7 @@
   <script src="/js/supabase-client.js"></script>
   <script src="/js/auth.js"></script>
   <script src="/js/registration-flow.js"></script>
+  <script src="/js/program.js"></script>
   <script src="/js/forms.js"></script>
   <script src="/js/pages/administrace.js"></script>
 </body>

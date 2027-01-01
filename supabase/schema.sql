@@ -151,13 +151,23 @@ create table public.activities (
   id uuid primary key default gen_random_uuid(),
   event_year int not null,
   type text not null check (type in ('larp', 'rpg')),
-  title text not null,
-  block_id int not null,
-  capacity int not null,
-  description text,
+  title text not null check (char_length(btrim(title)) between 1 and 100),
+  -- Nepoužívá se (dřív pořadí her), termín je ve starts_at/ends_at.
+  block_id int not null default 0,
+  capacity int not null check (capacity between 1 and 100),
+  description text check (char_length(description) <= 2000),
   -- Vypravěč hry (role „vede doprovodný program“, hlídá trigger níže).
   storyteller_id uuid references public.profiles(id) on delete set null,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  -- Termín: buď začátek i konec, nebo nic („čas upřesníme“).
+  starts_at timestamptz,
+  ends_at timestamptz,
+  -- Nezveřejněnou hru vidí jen organizátoři a její vypravěč.
+  published boolean not null default false,
+  constraint activities_times_check check (
+    (starts_at is null and ends_at is null)
+    or (starts_at is not null and ends_at is not null and ends_at > starts_at)
+  )
 );
 
 create table public.activity_signups (
@@ -716,11 +726,16 @@ as $$
 declare
   taken int;
   max_capacity int;
+  is_published boolean;
 begin
-  select capacity into max_capacity
+  select capacity, published into max_capacity, is_published
   from public.activities
   where id = new.activity_id
   for update;
+
+  if is_published is not true then
+    raise exception 'Na tuto hru se zatím nejde přihlásit.';
+  end if;
 
   select count(*) into taken
   from public.activity_signups
@@ -1039,13 +1054,13 @@ grant execute on function public.my_storyteller_blocks(int) to authenticated;
 -- HRY DOPROVODNÉHO PROGRAMU
 -- ─────────────────────────────────────────────
 --
--- Hry zadává a upravuje jen organizátor (SQL Editor / Table Editor),
--- přes web je nikdo měnit nemůže. Přidání hry:
---   insert into public.activities (event_year, type, title, description, block_id, capacity, storyteller_id)
---   select 2027, 'rpg', 'Název hry', 'Anotace…', 1, 6, id
+-- Hry zadává a upravuje jen organizátor na webu: /administrace#program
+-- (organizer_save_game). Ručně, kdyby web nešel (SQL Editor) — přidání hry:
+--   insert into public.activities (event_year, type, title, description, capacity, storyteller_id, starts_at, ends_at, published)
+--   select 2027, 'rpg', 'Název hry', 'Anotace…', 6, id, '2027-04-10 14:00 Europe/Prague', '2027-04-10 18:00 Europe/Prague', true
 --   from auth.users where email = 'vypravec@example.cz';
--- (type: 'rpg' nebo 'larp'; block_id: zatím libovolné číslo, řadí se
--- podle něj; vypravěč musí mít roli „vede doprovodný program“ v daném
+-- (type: 'rpg' nebo 'larp'; termín jde vynechat; bez published = true hru
+-- hráči neuvidí; vypravěč musí mít roli „vede doprovodný program“ v daném
 -- ročníku — bez vypravěče: storyteller_id vynechat)
 -- Změna vypravěče:
 --   update public.activities set storyteller_id =
@@ -1061,7 +1076,17 @@ language plpgsql
 security definer set search_path = public
 as $$
 begin
-  if new.storyteller_id is not null and not exists (
+  if new.storyteller_id is null then
+    return new;
+  end if;
+  -- Beze změny vypravěče i ročníku se nekontroluje — jiné úpravy hry musí
+  -- projít, i když vypravěč roli mezitím ztratil.
+  if tg_op = 'UPDATE' and new.storyteller_id = old.storyteller_id and new.event_year = old.event_year then
+    return new;
+  end if;
+  -- Zámek profilu: souběžné odebrání role (organizer_set_storyteller_role).
+  perform 1 from public.profiles where id = new.storyteller_id for share;
+  if not exists (
     select 1 from public.storytellers
     where profile_id = new.storyteller_id and event_year = new.event_year and runs_program
   ) then
@@ -1080,7 +1105,8 @@ create trigger before_activity_storyteller
 create function public.program_games(p_event_year int)
 returns table (
   id uuid, type text, title text, description text, block_id int,
-  capacity int, taken int, storyteller_name text
+  capacity int, taken int, storyteller_name text,
+  starts_at timestamptz, ends_at timestamptz
 )
 language sql
 security definer set search_path = public
@@ -1088,11 +1114,12 @@ stable
 as $$
   select a.id, a.type, a.title, a.description, a.block_id, a.capacity,
     (select count(*)::int from public.activity_signups s where s.activity_id = a.id),
-    coalesce(nullif(btrim(p.nickname), ''), nullif(btrim(concat_ws(' ', p.first_name, p.last_name)), ''))
+    coalesce(nullif(btrim(p.nickname), ''), nullif(btrim(concat_ws(' ', p.first_name, p.last_name)), '')),
+    a.starts_at, a.ends_at
   from public.activities a
   left join public.profiles p on p.id = a.storyteller_id
-  where a.event_year = p_event_year
-  order by a.block_id, a.title;
+  where a.event_year = p_event_year and a.published
+  order by a.starts_at nulls last, a.title;
 $$;
 
 revoke execute on function public.program_games(int) from public, anon;
@@ -1103,7 +1130,8 @@ grant execute on function public.program_games(int) to authenticated;
 create function public.my_storyteller_games(p_event_year int)
 returns table (
   id uuid, type text, title text, description text, block_id int,
-  capacity int, players text[]
+  capacity int, players text[],
+  starts_at timestamptz, ends_at timestamptz, published boolean
 )
 language sql
 security definer set search_path = public
@@ -1115,10 +1143,11 @@ as $$
       from public.activity_signups s
       join public.profiles p on p.id = s.profile_id
       where s.activity_id = a.id
-    ), '{}')
+    ), '{}'),
+    a.starts_at, a.ends_at, a.published
   from public.activities a
   where a.event_year = p_event_year and a.storyteller_id = auth.uid()
-  order by a.block_id, a.title;
+  order by a.starts_at nulls last, a.title;
 $$;
 
 revoke execute on function public.my_storyteller_games(int) from public, anon;
@@ -1279,7 +1308,8 @@ grant execute on function public.organizer_set_payment_status(uuid, text) to aut
 
 -- Všechny účty pro záložku Uživatelé a detail uživatele: kontakt, role,
 -- přihláška na ročník (null = nemá) a co jako vypravěč vede.
--- blocks: [{"block": "friday", "team_name": …}], games: [{"title", "type"}].
+-- blocks: [{"block": "friday", "team_name": …}], games: [{"title", "type",
+-- "starts_at", "ends_at", "published"}].
 create function public.organizer_accounts(p_event_year int)
 returns table (
   profile_id uuid,
@@ -1333,7 +1363,10 @@ begin
       where tr.event_year = p_event_year and b.storyteller_id = p.id
     ), '[]'::jsonb),
     coalesce((
-      select jsonb_agg(jsonb_build_object('title', a.title, 'type', a.type) order by a.block_id, a.title)
+      select jsonb_agg(jsonb_build_object(
+        'title', a.title, 'type', a.type,
+        'starts_at', a.starts_at, 'ends_at', a.ends_at, 'published', a.published
+      ) order by a.starts_at nulls last, a.title)
       from public.activities a
       where a.event_year = p_event_year and a.storyteller_id = p.id
     ), '[]'::jsonb),
@@ -1641,6 +1674,193 @@ $$;
 revoke execute on function public.organizer_delete_trio(uuid, text) from public, anon;
 grant execute on function public.organizer_delete_trio(uuid, text) to authenticated;
 
+-- ── Hry doprovodného programu (/administrace#program) ──
+
+-- Otisk stavu hry — stejně jako storyteller_trio_version: změna hry, která
+-- se od načtení změnila, se odmítne.
+create function public.activity_version(p_game public.activities)
+returns text
+language sql
+stable
+set search_path = public
+as $$
+  select md5(jsonb_build_array(
+    p_game.type, p_game.title, p_game.description, p_game.capacity, p_game.storyteller_id,
+    extract(epoch from p_game.starts_at), extract(epoch from p_game.ends_at), p_game.published
+  )::text);
+$$;
+
+revoke execute on function public.activity_version(public.activities) from public, anon, authenticated;
+
+-- Všechny hry ročníku včetně nezveřejněných. Jména vypravěčů web bere
+-- z organizer_accounts.
+create function public.organizer_games(p_event_year int)
+returns table (
+  id uuid,
+  type text,
+  title text,
+  description text,
+  capacity int,
+  taken int,
+  storyteller_id uuid,
+  starts_at timestamptz,
+  ends_at timestamptz,
+  published boolean,
+  version text
+)
+language plpgsql
+security definer set search_path = public
+stable
+as $$
+begin
+  if not public.is_organizer() then
+    raise exception 'Přístup jen pro organizátory.';
+  end if;
+
+  return query
+  select a.id, a.type, a.title, a.description, a.capacity,
+    (select count(*)::int from public.activity_signups s where s.activity_id = a.id),
+    a.storyteller_id, a.starts_at, a.ends_at, a.published, public.activity_version(a)
+  from public.activities a
+  where a.event_year = p_event_year
+  order by a.starts_at nulls last, a.title, a.created_at;
+end;
+$$;
+
+revoke execute on function public.organizer_games(int) from public, anon;
+grant execute on function public.organizer_games(int) to authenticated;
+
+-- Zamkne hru a ověří, že je ve stavu, který organizátor viděl. Zámek drží
+-- i nová přihlášení (check_activity_capacity zamyká totéž). Jen pro funkce
+-- níže, přes API nevolatelná.
+create function public.lock_activity(p_game_id uuid, p_version text)
+returns public.activities
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  v_game public.activities;
+begin
+  select * into v_game from public.activities where id = p_game_id for update;
+  if not found or public.activity_version(v_game) is distinct from p_version then
+    raise exception 'Hra se mezitím změnila. Zkontrolujte její aktuální stav a zkuste to znovu.';
+  end if;
+  return v_game;
+end;
+$$;
+
+revoke execute on function public.lock_activity(uuid, text) from public, anon, authenticated;
+
+-- Nová hra (p_game_id null) nebo úprava. hint = pole formuláře, ke kterému
+-- chyba patří (js/pages/administrace.js, GAME_FIELDS).
+create function public.organizer_save_game(
+  p_event_year int,
+  p_game_id uuid,
+  p_version text,
+  p_type text,
+  p_title text,
+  p_description text,
+  p_capacity int,
+  p_starts_at timestamptz,
+  p_ends_at timestamptz,
+  p_storyteller_id uuid,
+  p_published boolean
+)
+returns void
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  v_old public.activities;
+  v_taken int := 0;
+begin
+  if not public.is_organizer() then
+    raise exception 'Přístup jen pro organizátory.';
+  end if;
+  if p_type is null or p_type not in ('rpg', 'larp') then
+    raise exception 'Vyberte typ hry.' using hint = 'type';
+  end if;
+  if char_length(btrim(coalesce(p_title, ''))) not between 1 and 100 then
+    raise exception 'Zadejte název hry, nejvýš 100 znaků.' using hint = 'title';
+  end if;
+  if char_length(p_description) > 2000 then
+    raise exception 'Popis může mít nejvýš 2000 znaků.' using hint = 'description';
+  end if;
+  if p_capacity is null or p_capacity not between 1 and 100 then
+    raise exception 'Kapacita musí být od 1 do 100.' using hint = 'capacity';
+  end if;
+  if (p_starts_at is null) <> (p_ends_at is null) then
+    raise exception 'Zadejte začátek i konec, nebo termín nechte prázdný.' using hint = 'time';
+  end if;
+  if p_ends_at <= p_starts_at then
+    raise exception 'Konec musí být po začátku.' using hint = 'time';
+  end if;
+
+  -- Nejdřív profil, až pak hra — stejné pořadí jako
+  -- organizer_set_storyteller_role, jinak by se mohly zablokovat navzájem.
+  perform 1 from public.profiles where id = p_storyteller_id for share;
+
+  if p_game_id is not null then
+    v_old := public.lock_activity(p_game_id, p_version);
+    if v_old.event_year is distinct from p_event_year then
+      raise exception 'Hra je z jiného ročníku.';
+    end if;
+    select count(*) into v_taken from public.activity_signups where activity_id = p_game_id;
+  end if;
+
+  if p_capacity < v_taken then
+    raise exception 'Na hru už je přihlášeno %, kapacita nemůže být nižší.', v_taken using hint = 'capacity';
+  end if;
+  if p_published is not true and v_taken > 0 then
+    raise exception 'Hru s přihlášenými hráči nejde skrýt.';
+  end if;
+  if p_storyteller_id is distinct from v_old.storyteller_id and p_storyteller_id is not null and not exists (
+    select 1 from public.storytellers
+    where profile_id = p_storyteller_id and event_year = p_event_year and runs_program
+  ) then
+    raise exception 'Vybraný vypravěč nemá roli „Vede doprovodný program“.' using hint = 'storyteller';
+  end if;
+
+  if p_game_id is null then
+    insert into public.activities
+      (event_year, type, title, description, capacity, starts_at, ends_at, storyteller_id, published)
+    values
+      (p_event_year, p_type, btrim(p_title), nullif(btrim(p_description), ''), p_capacity,
+       p_starts_at, p_ends_at, p_storyteller_id, p_published is true);
+  else
+    update public.activities
+    set type = p_type, title = btrim(p_title), description = nullif(btrim(p_description), ''),
+        capacity = p_capacity, starts_at = p_starts_at, ends_at = p_ends_at,
+        storyteller_id = p_storyteller_id, published = p_published is true
+    where id = p_game_id;
+  end if;
+end;
+$$;
+
+revoke execute on function public.organizer_save_game(int, uuid, text, text, text, text, int, timestamptz, timestamptz, uuid, boolean) from public, anon;
+grant execute on function public.organizer_save_game(int, uuid, text, text, text, text, int, timestamptz, timestamptz, uuid, boolean) to authenticated;
+
+-- Smaže hru, na kterou není nikdo přihlášený.
+create function public.organizer_delete_game(p_game_id uuid, p_version text)
+returns void
+language plpgsql
+security definer set search_path = public
+as $$
+begin
+  if not public.is_organizer() then
+    raise exception 'Přístup jen pro organizátory.';
+  end if;
+  perform public.lock_activity(p_game_id, p_version);
+  if exists (select 1 from public.activity_signups where activity_id = p_game_id) then
+    raise exception 'Hru s přihlášenými hráči nejde smazat.';
+  end if;
+  delete from public.activities where id = p_game_id;
+end;
+$$;
+
+revoke execute on function public.organizer_delete_game(uuid, text) from public, anon;
+grant execute on function public.organizer_delete_game(uuid, text) to authenticated;
+
 -- ─────────────────────────────────────────────
 -- RLS POLITIKY
 -- ─────────────────────────────────────────────
@@ -1697,9 +1917,10 @@ create policy "registrace: uživatel maže jen svou"
   using (auth.uid() = profile_id);
 
 -- activities
+-- Jen zveřejněné; nezveřejněné dávají organizer_games a my_storyteller_games.
 create policy "activities: veřejně čitelné (i bez přihlášení)"
   on public.activities for select
-  using (true);
+  using (published);
 
 -- activity_signups
 create policy "signups: uživatel vidí jen své přihlášky"
@@ -1736,7 +1957,7 @@ grant select, delete on public.tournament_registrations to authenticated;
 
 -- Bez storyteller_id (ID účtu vypravěče): jméno vypravěče dává jen
 -- program_games().
-grant select (id, event_year, type, title, block_id, capacity, description, created_at)
+grant select (id, event_year, type, title, block_id, capacity, description, created_at, starts_at, ends_at)
   on public.activities to anon, authenticated;
 
 -- Přihlašování na aktivity (insert/delete) se otevře až s fází 4 — teď by
@@ -1759,6 +1980,7 @@ select
   a.capacity - count(s.id) as remaining
 from public.activities a
 left join public.activity_signups s on s.activity_id = a.id
+where a.published
 group by a.id, a.title, a.capacity;
 
 grant select on public.activity_capacity to anon, authenticated;

@@ -37,9 +37,9 @@ html { scrollbar-gutter: stable; }
 .org-tabs a[aria-current="page"] { color: var(--hot-orange); border-bottom-color: var(--hot-orange); }
 .org-tabs a:focus-visible { outline: 2px solid var(--hot-orange); outline-offset: 2px; }
 @media (max-width: 480px) {
-  /* Všechny záložky v jednom řádku — bez ikon. */
-  .org-tabs ul { gap: 0 10px; justify-content: space-between; }
-  .org-tabs a { padding: 10px 0; font-size: 0.74rem; }
+  /* Šest záložek ve dvou řádcích po třech — bez ikon, všechny na očích. */
+  .org-tabs ul { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 8px; }
+  .org-tabs a { justify-content: center; padding: 10px 0; font-size: 0.82rem; }
   .org-tabs a ion-icon { display: none; }
 }
 .section h2.org-panel-title { font-size: 1.4rem; margin: 0 0 16px; }
@@ -290,6 +290,17 @@ html { scrollbar-gutter: stable; }
 .org-plain-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 0.88rem; }
 .org-plain-list li { display: flex; align-items: center; gap: 4px; }
 .org-trio-team { padding-top: 16px; }
+.org-dialog-fields,
 #trio-fields { display: flex; flex-direction: column; gap: 14px; padding: 16px 0 12px; }
 .org-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 .org-dialog-actions .btn-secondary { padding: 9px 16px; font-size: 0.85rem; }
+
+/* ── Doprovodný program ── */
+.org-status.ok { color: #8fe0b0; border-color: rgba(70,180,110,0.5); background: rgba(70,180,110,0.12); }
+.org-time-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.org-time-row input { color-scheme: dark; } /* světlá ikona hodin */
+@media (max-width: 480px) {
+  .org-time-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .org-time-row > :first-child { grid-column: 1 / -1; }
+}
+.org-collision { padding: 10px 14px; border: 1px solid var(--hot-orange); border-radius: 8px; background: rgba(251,169,44,0.1); font-size: 0.85rem; line-height: 1.5; }

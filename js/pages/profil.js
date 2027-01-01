@@ -403,8 +403,6 @@ async function loadStorytellerBlocks() {
 // ─── Hry doprovodného programu ───
 // Jen výpis (přihlašování zatím otevřené není). Chyba načtení (síť,
 // migrace nespuštěná) profil nerozbije — hry se jen nezobrazí.
-const GAME_TYPE_LABELS = { rpg: 'RPG', larp: 'Larp' };
-
 async function callRpcSafe(name) {
   try {
     const { data, error } = await supabaseClient.rpc(name, { p_event_year: EVENT_YEAR });
@@ -424,7 +422,8 @@ function gameElement(game, metaParts) {
   title.textContent = game.title;
   const meta = document.createElement('p');
   meta.className = 'program-game-meta';
-  meta.textContent = [GAME_TYPE_LABELS[game.type] || game.type, ...metaParts].filter(Boolean).join(' · ');
+  // GAME_TYPE_LABELS, formatGameTime: js/program.js
+  meta.textContent = [GAME_TYPE_LABELS[game.type] || game.type, formatGameTime(game), ...metaParts].filter(Boolean).join(' · ');
   li.append(title, meta);
   if (game.description) {
     const desc = document.createElement('p');
@@ -452,7 +451,10 @@ async function loadStorytellerGames() {
   const list = document.getElementById('storyteller-games-list');
   list.replaceChildren(...games.map((g) => {
     const players = Array.isArray(g.players) ? g.players : [];
-    const li = gameElement(g, [`obsazeno ${players.length} / ${g.capacity}`]);
+    const li = gameElement(g, [
+      `obsazeno ${players.length} / ${g.capacity}`,
+      g.published === false ? 'zatím nezveřejněná' : '',
+    ]);
     const p = document.createElement('p');
     p.className = 'program-game-players';
     const label = document.createElement('strong');
