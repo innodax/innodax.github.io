@@ -44,7 +44,8 @@
             <li><a href="#tym" data-tab="tym"><ion-icon name="people-outline" aria-hidden="true"></ion-icon><span>Tým</span></a></li>
             <li><a href="#program" data-tab="program"><ion-icon name="dice-outline" aria-hidden="true"></ion-icon><span>Program</span></a></li>
             <li><a href="#platba" data-tab="platba"><ion-icon name="cash-outline" aria-hidden="true"></ion-icon><span>Platba</span></a></li>
-            <!-- Jen pro organizátory (js/pages/profil.js, setOrganizerTab). -->
+            <!-- Jen pro vypravěče / organizátory (js/pages/profil.js, setRoleTab). -->
+            <li id="tab-vypravec" hidden><a href="#vypravec" data-tab="vypravec"><ion-icon name="book-outline" aria-hidden="true"></ion-icon><span>Vypravěč</span></a></li>
             <li id="tab-organizace" hidden><a href="#organizace" data-tab="organizace"><ion-icon name="clipboard-outline" aria-hidden="true"></ion-icon><span>Organizace</span></a></li>
                       </ul>
         </nav>
@@ -188,6 +189,12 @@
             <a href="#prihlaska" class="btn-primary" style="margin-top:14px;align-self:flex-start">Vyplnit přihlášku →</a>
           </div>
 
+          <!-- Vypravěč turnaje: v turnaji hrát nesmí (hlídá i databáze) -->
+          <div class="card profil-card" id="team-storyteller" hidden>
+            <p>Jako vypravěč turnaje nemůžete hrát v týmu. Týmy, které povedete, najdete v záložce Vypravěč.</p>
+            <a href="#vypravec" class="btn-primary" style="margin-top:14px;align-self:flex-start">Záložka Vypravěč →</a>
+          </div>
+
           <!-- Přihláška jen na sobotu -->
           <div class="card profil-card" id="team-saturday" hidden>
             <p>Tým mohou mít jen účastníci celého turnajového víkendu. Kategorii můžete změnit v přihlášce.</p>
@@ -267,6 +274,19 @@
                 <button type="button" class="team-link-btn team-link-btn--danger" id="leave-team-btn" hidden><span class="btn-label">Opustit tým</span></button>
               </div>
             </div>
+          </div>
+        </div>
+
+        <!-- ─── Vypravěč (jen vypravěči) ─── -->
+        <div class="profil-panel" data-panel="vypravec" hidden>
+          <h2 class="profil-panel-title" tabindex="-1">Vypravěč</h2>
+          <div class="card profil-card" id="storyteller-tournament" hidden>
+            <h3 class="card-label"><ion-icon name="trophy-outline"></ion-icon> Turnaj</h3>
+            <p>Vedete hry v turnaji. Rozpis bloků (pátek, sobota, neděle) a týmy, které si vás vyberou, se tu objeví, až organizátoři připraví trojice vypravěčů.</p>
+          </div>
+          <div class="card profil-card" id="storyteller-program" hidden>
+            <h3 class="card-label"><ion-icon name="dice-outline"></ion-icon> Doprovodný program</h3>
+            <p>Vedete hry v doprovodném programu. Vaše hry a přezdívky přihlášených hráčů se tu objeví, až je organizátoři zadají.</p>
           </div>
         </div>
 

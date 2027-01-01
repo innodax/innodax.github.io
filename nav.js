@@ -60,6 +60,14 @@ function isLikelyOrganizer() {
   }
 }
 
+function isLikelyStoryteller() {
+  try {
+    return localStorage.getItem('fr_is_storyteller') === '1';
+  } catch {
+    return false;
+  }
+}
+
 // Sekce profilu — stejné kotvy jako záložky v profil.html.
 const PROFILE_SECTIONS = [
   { hash: 'udaje', label: 'Osobní údaje a účet', short: 'Údaje' },
@@ -92,10 +100,12 @@ function authNavHtml() {
       drawer: '<div class="drawer-auth"><a href="/prihlaseni" class="drawer-cta">Přihlášení</a></div>',
     };
   }
-  // Záložka Organizace v profilu jen pro organizátory.
-  const sections = isLikelyOrganizer()
-    ? [...PROFILE_SECTIONS, { hash: 'organizace', label: 'Organizace', short: 'Organizace' }]
-    : PROFILE_SECTIONS;
+  // Záložky Vypravěč a Organizace v profilu jen pro příslušné role.
+  const sections = [
+    ...PROFILE_SECTIONS,
+    ...(isLikelyStoryteller() ? [{ hash: 'vypravec', label: 'Vypravěč', short: 'Vypravěč' }] : []),
+    ...(isLikelyOrganizer() ? [{ hash: 'organizace', label: 'Organizace', short: 'Organizace' }] : []),
+  ];
   const sectionItems = sections
     .map((s) => `<li><a href="/profil#${s.hash}">${s.label}</a></li>`)
     .join('');

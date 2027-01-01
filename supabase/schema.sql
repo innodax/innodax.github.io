@@ -112,6 +112,19 @@ create table public.organizers (
   created_at timestamptz not null default now()
 );
 
+-- Vypravěči (role k běžnému účtu, pro daný ročník): vede turnaj, doprovodný
+-- program, nebo obojí. Stejně jako organizers bez RLS politik — roli
+-- přiděluje jen organizátor v Supabase Dashboardu (viz sekce VYPRAVĚČI).
+create table public.storytellers (
+  profile_id uuid not null references public.profiles(id) on delete cascade,
+  event_year int not null,
+  runs_tournament boolean not null default false,
+  runs_program boolean not null default false,
+  created_at timestamptz not null default now(),
+  primary key (profile_id, event_year),
+  check (runs_tournament or runs_program)
+);
+
 create table public.activities (
   id uuid primary key default gen_random_uuid(),
   event_year int not null,
@@ -134,6 +147,9 @@ alter table public.profiles enable row level security;
 alter table public.teams enable row level security;
 alter table public.tournament_registrations enable row level security;
 alter table public.organizers enable row level security;
+alter table public.storytellers enable row level security;
+-- Pro jistotu: projekt může nové tabulky automaticky zpřístupňovat přes API.
+revoke all on public.storytellers from anon, authenticated;
 alter table public.activities enable row level security;
 alter table public.activity_signups enable row level security;
 
@@ -686,6 +702,76 @@ create trigger before_activity_signup
   for each row execute procedure public.check_activity_capacity();
 
 -- ─────────────────────────────────────────────
+-- VYPRAVĚČI
+-- ─────────────────────────────────────────────
+--
+-- Přidělení role (účet už musí být zaregistrovaný) — SQL Editor:
+--   insert into public.storytellers (profile_id, event_year, runs_tournament, runs_program)
+--   select id, 2027, true, false from auth.users where email = 'nekdo@example.cz'
+--   on conflict (profile_id, event_year) do update
+--     set runs_tournament = excluded.runs_tournament, runs_program = excluded.runs_program;
+-- (true/false: vede turnaj, vede doprovodný program)
+-- Odebrání:
+--   delete from public.storytellers
+--   where event_year = 2027
+--     and profile_id = (select id from auth.users where email = 'nekdo@example.cz');
+
+-- Role přihlášeného uživatele (záložka Vypravěč v profilu). Bez řádku =
+-- není vypravěč.
+create function public.my_storyteller_roles(p_event_year int)
+returns table (runs_tournament boolean, runs_program boolean)
+language sql
+security definer set search_path = public
+stable
+as $$
+  select s.runs_tournament, s.runs_program
+  from public.storytellers s
+  where s.profile_id = auth.uid() and s.event_year = p_event_year;
+$$;
+
+revoke execute on function public.my_storyteller_roles(int) from public, anon;
+grant execute on function public.my_storyteller_roles(int) to authenticated;
+
+-- Vypravěč turnaje nesmí hrát turnaj: nesmí založit tým ani se k němu
+-- připojit (obě cesty vedou přes přihlášku, proto trigger na ní). Kdo už
+-- v týmu je a roli dostane dodatečně, v něm zůstane (uložení přihlášky se
+-- stejným týmem projde) — vyřeší to organizátor.
+create function public.guard_storyteller_team()
+returns trigger
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  v_current_team uuid;
+begin
+  if new.team_id is null or not exists (
+    select 1 from public.storytellers
+    where profile_id = new.profile_id and event_year = new.event_year and runs_tournament
+  ) then
+    return new;
+  end if;
+  -- Tým, ve kterém už je. U INSERT taky: complete_tournament_registration
+  -- ukládá přes insert … on conflict do update a BEFORE INSERT trigger
+  -- běží dřív, než se konflikt pozná — jinak by neprošlo ani uložení
+  -- přihlášky se stejným týmem.
+  if tg_op = 'UPDATE' then
+    v_current_team := old.team_id;
+  else
+    select team_id into v_current_team from public.tournament_registrations
+    where profile_id = new.profile_id and event_year = new.event_year;
+  end if;
+  if new.team_id is distinct from v_current_team then
+    raise exception 'Jako vypravěč turnaje nemůžete hrát v týmu.' using hint = 'storyteller';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger before_registration_storyteller_team
+  before insert or update of team_id on public.tournament_registrations
+  for each row execute procedure public.guard_storyteller_team();
+
+-- ─────────────────────────────────────────────
 -- ORGANIZÁTOŘI
 -- ─────────────────────────────────────────────
 --
@@ -909,7 +995,7 @@ create policy "signups: uživatel se může jen sám odhlásit"
 -- automaticky zpřístupněné přes Data API (role anon/authenticated na ně
 -- nemají žádná práva). Proto je tu výslovně vypsáno, co která role smí —
 -- RLS politiky výše pak ještě omezují, KTERÉ řádky. Co tu chybí (insert/
--- update na přihlášky, cokoliv na organizers…), nejde přes API vůbec,
+-- update na přihlášky, cokoliv na organizers a storytellers…), nejde přes API vůbec,
 -- jen přes SECURITY DEFINER funkce.
 
 grant select on public.profiles to authenticated;

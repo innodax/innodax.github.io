@@ -37,33 +37,60 @@ let savedRegistration = null;
 // takže prohlížeč při změně kotvy nikam neskáče; přepnutí řeší showTab().
 // Neznámou kotvu (#obsah ze „Přeskočit na obsah“, tokeny ze Supabase odkazů)
 // záložky ignorují.
-const TABS = ['udaje', 'prihlaska', 'tym', 'program', 'platba', 'organizace'];
+const TABS = ['udaje', 'prihlaska', 'tym', 'program', 'platba', 'vypravec', 'organizace'];
 // Starší adresy záložek, které se sloučily do jiné (Účet → Údaje).
 const TAB_ALIASES = { ucet: 'udaje' };
 const DEFAULT_TAB = 'udaje';
 const tabsEl = document.getElementById('profil-tabs');
 
-// Záložka Organizace jen pro organizátory. Nejdřív podle příznaku uloženého
-// v prohlížeči (ať neblikne), po ověření na serveru (refreshOrganizerFlag)
-// se případně opraví. Přístup k datům hlídá databáze, tohle je jen navigace.
-let organizerTab = isLikelyOrganizer(); // nav.js
-const organizerTabEl = document.getElementById('tab-organizace');
-organizerTabEl.hidden = !organizerTab;
+// Záložky jen pro některé role (Vypravěč, Organizace). Nejdřív podle
+// příznaku uloženého v prohlížeči (ať neblikne), po ověření na serveru se
+// případně opraví. Přístup k datům hlídá databáze, tohle je jen navigace.
+const roleTabs = {
+  vypravec: { el: document.getElementById('tab-vypravec'), visible: isLikelyStoryteller() }, // nav.js
+  organizace: { el: document.getElementById('tab-organizace'), visible: isLikelyOrganizer() },
+};
+Object.values(roleTabs).forEach((t) => { t.el.hidden = !t.visible; });
+// (fitTabs se spustí i při prvním zobrazení — ResizeObserver níže.)
 
 function tabFromHash() {
   const hash = window.location.hash.slice(1);
   const name = TAB_ALIASES[hash] || hash;
-  if (name === 'organizace' && !organizerTab) return null;
+  if (roleTabs[name] && !roleTabs[name].visible) return null;
   return TABS.includes(name) ? name : null;
 }
 
-function setOrganizerTab(isOrganizer) {
-  organizerTab = isOrganizer;
-  organizerTabEl.hidden = !isOrganizer;
+// Když se popisky záložek do řádku nevejdou, kompaktní podoba (ikona nad
+// popiskem). Měří se skutečná šířka — funguje pro libovolný počet záložek.
+let tabsWidth = 0;
+function fitTabs() {
+  tabsEl.classList.remove('profil-tabs--compact');
+  const overflowing = [...tabsEl.querySelectorAll('a')]
+    .some((a) => a.offsetParent && a.scrollWidth > a.clientWidth);
+  tabsEl.classList.toggle('profil-tabs--compact', overflowing);
+}
+// Lišta: jen při změně šířky — přepnutí podoby mění její výšku, a to by
+// observer spouštělo pořád dokola.
+new ResizeObserver(([entry]) => {
+  const width = Math.round(entry.contentRect.width);
+  if (width === tabsWidth) return;
+  tabsWidth = width;
+  fitTabs();
+}).observe(tabsEl);
+// Popisky a ikony mění šířku i bez změny lišty (dotažení písma Inter,
+// vykreslení ikon). Po fitTabs mají stejnou velikost jako předtím, takže
+// se observer nezacyklí.
+const tabContentObserver = new ResizeObserver(() => fitTabs());
+tabsEl.querySelectorAll('a > span, a > ion-icon').forEach((el) => tabContentObserver.observe(el));
+
+function setRoleTab(name, visible) {
+  roleTabs[name].visible = visible;
+  roleTabs[name].el.hidden = !visible;
+  fitTabs();
   const current = document.querySelector('[data-panel]:not([hidden])')?.dataset.panel;
-  if (!isOrganizer && (current === 'organizace' || window.location.hash === '#organizace')) openTab(DEFAULT_TAB);
-  // Adresa /profil#organizace otevřená dřív, než se příznak ověřil.
-  if (isOrganizer && window.location.hash === '#organizace' && current !== 'organizace') showTab('organizace');
+  if (!visible && (current === name || window.location.hash === '#' + name)) openTab(DEFAULT_TAB);
+  // Adresa /profil#<záložka> otevřená dřív, než se role ověřila.
+  if (visible && window.location.hash === '#' + name && current !== name) showTab(name);
 }
 
 // focus: po výběru záložky uživatelem přesunout focus na nadpis panelu
@@ -219,12 +246,42 @@ async function loadTeamMembers(isCaptain) {
 
 // Záložka Tým podle stavu přihlášky: bez přihlášky / sobota / víkend bez
 // týmu (založit, připojit se) / v týmu (soupiska, správa, odchod).
+// ─── Vypravěč ───
+// Role z DB (my_storyteller_roles): { tournament, program }, null = není
+// vypravěč. Když se načtení nepovede (síť, migrace ještě nespuštěná),
+// nechá se předchozí stav — profil se kvůli tomu nerozbije.
+let storytellerRoles = null;
+
+async function loadStorytellerRoles() {
+  let data, error;
+  try {
+    ({ data, error } = await supabaseClient.rpc('my_storyteller_roles', { p_event_year: EVENT_YEAR }));
+  } catch (err) {
+    error = err;
+  }
+  if (error) {
+    console.error(error);
+    return;
+  }
+  const row = Array.isArray(data) ? data[0] : null;
+  storytellerRoles = row ? { tournament: !!row.runs_tournament, program: !!row.runs_program } : null;
+  try {
+    if (storytellerRoles) localStorage.setItem(STORYTELLER_FLAG_KEY, '1');
+    else localStorage.removeItem(STORYTELLER_FLAG_KEY);
+  } catch { /* localStorage nedostupné */ }
+  document.getElementById('storyteller-tournament').hidden = !storytellerRoles?.tournament;
+  document.getElementById('storyteller-program').hidden = !storytellerRoles?.program;
+  setRoleTab('vypravec', !!storytellerRoles);
+}
+
 async function renderTeam(registration) {
   let state = 'member';
-  if (!registration) state = 'none';
+  if (!registration?.teams && storytellerRoles?.tournament) state = 'storyteller';
+  else if (!registration) state = 'none';
   else if (registration.category !== 'weekend') state = 'saturday';
   else if (!registration.teams) state = 'free';
 
+  document.getElementById('team-storyteller').hidden = state !== 'storyteller';
   document.getElementById('team-no-registration').hidden = state !== 'none';
   document.getElementById('team-saturday').hidden = state !== 'saturday';
   document.getElementById('team-free').hidden = state !== 'free';
@@ -421,6 +478,7 @@ async function loadAndRender({ keepForm = false } = {}) {
   }
 
   renderPayment(registration);
+  await loadStorytellerRoles();
   await renderTeam(registration);
 
   document.getElementById('cancel-registration-btn').hidden = !registration;
@@ -443,7 +501,7 @@ async function loadAndRender({ keepForm = false } = {}) {
   currentUser = session.user;
   // null = ověření se nepovedlo (síť) — nechat záložku, jak je.
   refreshOrganizerFlag().then((isOrganizer) => {
-    if (isOrganizer !== null) setOrganizerTab(isOrganizer);
+    if (isOrganizer !== null) setRoleTab('organizace', isOrganizer);
   });
 
   const pending = getPendingRegistration(currentUser);
