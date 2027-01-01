@@ -191,10 +191,12 @@ html { scrollbar-gutter: stable; }
 .program-game { display: flex; flex-direction: column; gap: 4px; padding: 18px 0; border-top: 1px solid var(--evil-gray); }
 .program-game:first-child { padding-top: 0; border-top: 0; }
 .program-game:last-child { padding-bottom: 0; }
-.program-game-title { margin: 0; font-size: 1rem; font-weight: 700; color: var(--white); word-break: break-word; }
-.program-game-meta { margin: 0; font-size: 0.85rem; color: var(--light-gray); }
-.program-game-desc { margin: 4px 0 0; font-size: 0.9rem; color: var(--light-gray); line-height: 1.7; white-space: pre-line; word-break: break-word; }
-.program-game-players { margin: 8px 0 0; font-size: 0.9rem; color: var(--light-gray); line-height: 1.7; }
+/* overflow-wrap: anywhere — přezdívka nebo název bez mezer (až 40 znaků)
+   by jinak vytekl z karty. */
+.program-game-title { margin: 0; font-size: 1rem; font-weight: 700; color: var(--white); overflow-wrap: anywhere; }
+.program-game-meta { margin: 0; font-size: 0.85rem; color: var(--light-gray); overflow-wrap: anywhere; }
+.program-game-desc { margin: 4px 0 0; font-size: 0.9rem; color: var(--light-gray); line-height: 1.7; white-space: pre-line; overflow-wrap: anywhere; }
+.program-game-players { margin: 8px 0 0; font-size: 0.9rem; color: var(--light-gray); line-height: 1.7; overflow-wrap: anywhere; }
 .program-game-players strong { color: var(--white); font-weight: 600; }
 .team-trio-block-name { color: var(--light-gray); min-width: 4.5em; }
 .team-trio-storyteller { color: var(--white); font-weight: 600; word-break: break-word; }

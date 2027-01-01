@@ -418,8 +418,35 @@
 
       document.getElementById('carousel-prev').addEventListener('click', () => { prev(); restart(); });
       document.getElementById('carousel-next').addEventListener('click', () => { next(); restart(); });
-      carouselEl.addEventListener('mouseenter', () => { hovered = true; stop(); });
-      carouselEl.addEventListener('mouseleave', () => { hovered = false; start(); });
+      // Najetí myší posun zastaví. Jen skutečná myš: dotyk vyvolá „najetí“,
+      // které neskončí, a galerie by se po klepnutí už nerozjela.
+      carouselEl.addEventListener('pointerenter', (e) => {
+        if (e.pointerType !== 'mouse') return;
+        hovered = true;
+        stop();
+      });
+      carouselEl.addEventListener('pointerleave', (e) => {
+        if (e.pointerType !== 'mouse') return;
+        hovered = false;
+        start();
+      });
+      // Posun prstem do strany (svislý pohyb nechává stránce).
+      let touchStartX = null;
+      let touchStartY = null;
+      carouselEl.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) { touchStartX = null; return; }
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+      }, { passive: true });
+      carouselEl.addEventListener('touchend', (e) => {
+        if (touchStartX === null) return;
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = e.changedTouches[0].clientY - touchStartY;
+        touchStartX = null;
+        if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy)) return;
+        if (dx < 0) next(); else prev();
+        restart();
+      }, { passive: true });
       // Klávesnice v galerii (focus na šipkách nebo fotce) posun taky zastaví.
       // Jen focus z klávesnice (:focus-visible) — klik myší na šipku taky
       // dává focus, ale posun má pak dál běžet jako dřív.

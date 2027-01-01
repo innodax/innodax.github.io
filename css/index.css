@@ -20,6 +20,8 @@
 .drawer-auth .drawer-cta { background: var(--hot-orange); color: var(--black); }
 .drawer-auth .drawer-profile-links a { background: rgba(255,255,255,0.08); color: var(--hot-orange); }
 .drawer-auth .drawer-login, .drawer-logout { color: var(--hot-orange); border-color: var(--hot-orange); }
+.drawer-auth .drawer-admin a { color: var(--hot-orange); }
+.drawer-admin { border-color: rgba(255,255,255,0.15); }
 
 .hero {
   min-height: 100vh;
