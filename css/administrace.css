@@ -113,7 +113,9 @@ html { scrollbar-gutter: stable; }
 .org-center { text-align: center; }
 .org-note { min-width: 180px; max-width: 320px; color: var(--light-gray); white-space: pre-wrap; }
 .org-date { white-space: nowrap; color: var(--light-gray); }
-.org-empty { text-align: center; color: var(--light-gray); padding: 32px; }
+/* Vlevo, ne na střed: široká tabulka na mobilu by vystředěnou hlášku
+   odsunula mimo viditelný výřez. */
+.org-empty { text-align: left; color: var(--light-gray); padding: 32px 14px; }
 
 .org-badge {
   display: inline-block;
@@ -192,6 +194,9 @@ html { scrollbar-gutter: stable; }
 
 /* ── Uživatelé ── */
 .org-nick { display: block; font-weight: 400; color: var(--light-gray); }
+/* Název hry bez mezer by jinak roztáhl tabulku a odsunul ostatní sloupce. */
+.org-game-name { min-width: 10em; }
+.org-game-name strong { display: block; max-width: 22em; overflow-wrap: anywhere; }
 .org-roles .org-badge { margin: 0 4px 4px 0; }
 .org-icon-btn {
   display: inline-flex;

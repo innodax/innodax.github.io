@@ -1151,7 +1151,7 @@ function renderGames() {
   }
   rows.forEach((g) => {
     const tr = el('tr');
-    const name = el('td');
+    const name = el('td', null, 'org-game-name');
     name.append(el('strong', g.title), el('span', GAME_TYPE_LABELS[g.type] || g.type, 'org-nick'));
     tr.appendChild(name);
     tr.appendChild(el('td', formatGameTime(g), g.starts_at ? '' : 'org-muted'));

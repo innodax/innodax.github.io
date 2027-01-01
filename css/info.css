@@ -1,4 +1,6 @@
 .map-embed { aspect-ratio: 16 / 9; } /* základ ve style.css */
+/* Na mobilu vyšší, jinak se popisky bodů v mapě překrývají. */
+@media (max-width: 640px) { .map-embed { aspect-ratio: 4 / 5; } }
 
 .card-value {
   font-family: 'Bebas Neue', sans-serif;

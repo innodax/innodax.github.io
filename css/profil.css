@@ -152,6 +152,12 @@ html { scrollbar-gutter: stable; }
 /* Název týmu: pole a menší oranžové tlačítko v jednom řádku. */
 .team-rename-wrap { display: flex; gap: 8px; }
 .team-rename-wrap input { flex: 1 1 0; min-width: 0; width: auto !important; }
+/* Na úzkém mobilu tlačítko pod pole, ať je z názvu vidět víc než konec. */
+@media (max-width: 420px) {
+  .team-rename-wrap { flex-direction: column; }
+  .team-rename-wrap input { flex: none; width: 100% !important; }
+  .team-rename-wrap .team-inline-btn { align-self: flex-start; }
+}
 .team-inline-btn { margin-top: 0; padding: 10px 20px; font-size: 0.9rem; justify-content: center; }
 
 .team-manage-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }

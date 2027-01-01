@@ -151,9 +151,11 @@
   margin-top: 6px;
 }
 @media (max-width: 480px) {
-  .countdown { gap: 8px; }
-  .countdown-item { min-width: 64px; padding: 12px 10px; }
+  /* Čtyři sloupce, aby se odpočet nelámal 3 + 1. */
+  .countdown { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .countdown-item { min-width: 0; padding: 12px 2px; }
   .countdown-value { font-size: 1.6rem; }
+  .countdown-label { font-size: 0.6rem; letter-spacing: 0.02em; }
 }
 
 .activity-chips { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }

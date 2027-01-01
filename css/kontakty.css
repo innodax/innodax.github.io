@@ -29,7 +29,8 @@
 @media (max-width: 768px) { .team-member { width: 100%; max-width: 320px; } }
 .team-member { text-align: center; }
 .team-photo {
-  width: 260px;
+  width: 100%;
+  max-width: 260px;
   aspect-ratio: 3 / 4;
   margin: 0 auto 16px;
   border-radius: 6px;

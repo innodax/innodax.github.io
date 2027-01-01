@@ -55,6 +55,7 @@
   font-family: 'Inter', sans-serif;
   transition: opacity 0.15s;
   margin-top: 8px;
+  justify-content: center;
 }
 .form-submit:hover { opacity: 0.88; }
 

@@ -83,7 +83,7 @@
   }
   .h-timeline-inner::before {
     top: 7px; bottom: 7px;
-    left: 17px; right: auto;
+    left: 6px; right: auto; /* střed čáry (2 px) = střed tečky (14 px) */
     width: 2px; height: auto;
   }
   .h-item {
