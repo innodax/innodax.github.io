@@ -286,7 +286,8 @@
           </div>
           <div class="card profil-card" id="storyteller-program" hidden>
             <h3 class="card-label"><ion-icon name="dice-outline"></ion-icon> Doprovodný program</h3>
-            <p>Vedete hry v doprovodném programu. Vaše hry a přezdívky přihlášených hráčů se tu objeví, až je organizátoři zadají.</p>
+            <p id="storyteller-program-empty">Vedete hry v doprovodném programu. Vaše hry a přezdívky přihlášených hráčů se tu objeví, až je organizátoři zadají.</p>
+            <ul class="program-games" id="storyteller-games-list" hidden></ul>
           </div>
         </div>
 
@@ -302,8 +303,15 @@
         <!-- ─── Doprovodný program ─── -->
         <div class="profil-panel" data-panel="program" hidden>
           <h2 class="profil-panel-title" tabindex="-1">Doprovodný program</h2>
-          <div class="card profil-card">
-            <p>Přihlašování na jednotlivé aktivity doprovodného programu (larpy, šerm, lukostřelba, deskovky…) zatím není otevřené. Až ho spustíme, najdete ho tady.</p>
+          <div class="profil-stack">
+            <div class="card profil-card">
+              <p>Přihlašování na jednotlivé aktivity doprovodného programu (larpy, šerm, lukostřelba, deskovky…) zatím není otevřené. Až ho spustíme, najdete ho tady.</p>
+            </div>
+            <!-- Vypisuje js/pages/profil.js (loadProgramGames), jen když nějaké hry jsou. -->
+            <div class="card profil-card" id="program-games" hidden>
+              <h3 class="card-label"><ion-icon name="dice-outline"></ion-icon> Hry</h3>
+              <ul class="program-games" id="program-games-list"></ul>
+            </div>
           </div>
         </div>
 

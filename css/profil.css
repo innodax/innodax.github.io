@@ -186,6 +186,16 @@ html { scrollbar-gutter: stable; }
 .team-members-list li:last-child { padding-bottom: 0; }
 .team-member-name { display: inline-flex; align-items: center; gap: 10px; min-width: 0; word-break: break-word; }
 .team-member-name strong { color: var(--white); font-weight: 700; }
+/* Hry doprovodného programu (záložky Program a Vypravěč). */
+.program-games { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.program-game { display: flex; flex-direction: column; gap: 4px; padding: 18px 0; border-top: 1px solid var(--evil-gray); }
+.program-game:first-child { padding-top: 0; border-top: 0; }
+.program-game:last-child { padding-bottom: 0; }
+.program-game-title { margin: 0; font-size: 1rem; font-weight: 700; color: var(--white); word-break: break-word; }
+.program-game-meta { margin: 0; font-size: 0.85rem; color: var(--light-gray); }
+.program-game-desc { margin: 4px 0 0; font-size: 0.9rem; color: var(--light-gray); line-height: 1.7; white-space: pre-line; word-break: break-word; }
+.program-game-players { margin: 8px 0 0; font-size: 0.9rem; color: var(--light-gray); line-height: 1.7; }
+.program-game-players strong { color: var(--white); font-weight: 600; }
 .team-badge {
   font-size: 0.72rem;
   font-weight: 700;

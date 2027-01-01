@@ -272,6 +272,75 @@ async function loadStorytellerRoles() {
   document.getElementById('storyteller-tournament').hidden = !storytellerRoles?.tournament;
   document.getElementById('storyteller-program').hidden = !storytellerRoles?.program;
   setRoleTab('vypravec', !!storytellerRoles);
+  if (storytellerRoles?.program) loadStorytellerGames();
+}
+
+// ─── Hry doprovodného programu ───
+// Jen výpis (přihlašování zatím otevřené není). Chyba načtení (síť,
+// migrace nespuštěná) profil nerozbije — hry se jen nezobrazí.
+const GAME_TYPE_LABELS = { rpg: 'RPG', larp: 'Larp' };
+
+async function callRpcSafe(name) {
+  try {
+    const { data, error } = await supabaseClient.rpc(name, { p_event_year: EVENT_YEAR });
+    if (error) throw error;
+    return Array.isArray(data) ? data : [];
+  } catch (err) {
+    console.error(err);
+    return null;
+  }
+}
+
+function gameElement(game, metaParts) {
+  const li = document.createElement('li');
+  li.className = 'program-game';
+  const title = document.createElement('h4');
+  title.className = 'program-game-title';
+  title.textContent = game.title;
+  const meta = document.createElement('p');
+  meta.className = 'program-game-meta';
+  meta.textContent = [GAME_TYPE_LABELS[game.type] || game.type, ...metaParts].filter(Boolean).join(' · ');
+  li.append(title, meta);
+  if (game.description) {
+    const desc = document.createElement('p');
+    desc.className = 'program-game-desc';
+    desc.textContent = game.description;
+    li.append(desc);
+  }
+  return li;
+}
+
+async function loadProgramGames() {
+  const games = await callRpcSafe('program_games');
+  if (!games) return;
+  const list = document.getElementById('program-games-list');
+  list.replaceChildren(...games.map((g) => gameElement(g, [
+    g.storyteller_name ? 'Vypravěč: ' + g.storyteller_name : '',
+    `obsazeno ${g.taken} / ${g.capacity}`,
+  ])));
+  document.getElementById('program-games').hidden = games.length === 0;
+}
+
+async function loadStorytellerGames() {
+  const games = await callRpcSafe('my_storyteller_games');
+  if (!games) return;
+  const list = document.getElementById('storyteller-games-list');
+  list.replaceChildren(...games.map((g) => {
+    const players = Array.isArray(g.players) ? g.players : [];
+    const li = gameElement(g, [`obsazeno ${players.length} / ${g.capacity}`]);
+    const p = document.createElement('p');
+    p.className = 'program-game-players';
+    const label = document.createElement('strong');
+    label.textContent = 'Přihlášení: ';
+    // Vypravěč vidí jen přezdívky.
+    p.append(label, players.length
+      ? players.map((n) => n || 'hráč bez přezdívky').join(', ')
+      : 'zatím nikdo');
+    li.append(p);
+    return li;
+  }));
+  list.hidden = games.length === 0;
+  document.getElementById('storyteller-program-empty').hidden = games.length > 0;
 }
 
 async function renderTeam(registration) {
@@ -503,6 +572,7 @@ async function loadAndRender({ keepForm = false } = {}) {
   refreshOrganizerFlag().then((isOrganizer) => {
     if (isOrganizer !== null) setRoleTab('organizace', isOrganizer);
   });
+  loadProgramGames();
 
   const pending = getPendingRegistration(currentUser);
   // Už existující přihláška = rozpracovaná už jednou prošla; jen ji smazat
