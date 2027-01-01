@@ -7,7 +7,7 @@
   <!-- Přísná CSP: skripty jen z vlastní domény (knihovny jsou ve /vendor),
        spojení jen na náš Supabase projekt (adresa musí odpovídat js/supabase-config.js).
        Captcha (challenges.cloudflare.com) tu není, stránka ji nepoužívá. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://pdwcchlnuagbgauunnqr.supabase.co wss://pdwcchlnuagbgauunnqr.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://pdwcchlnuagbgauunnqr.supabase.co wss://pdwcchlnuagbgauunnqr.supabase.co; object-src 'none'; base-uri 'self'; form-action 'none'" />
   <title>Můj profil – Fokus Roll</title>
   <link rel="icon" type="image/svg+xml" href="/img/logos/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -57,7 +57,7 @@
             <a href="/organizace" class="btn-secondary" style="margin-top:14px;align-self:flex-start">Přehled přihlášek →</a>
           </div>
 
-          <form class="card profil-card account-subform" id="profile-form" novalidate>
+          <form method="post" class="card profil-card account-subform" id="profile-form" novalidate>
             <div class="form-group">
               <label for="profile-nickname">Přezdívka</label>
               <input type="text" id="profile-nickname" name="profile-nickname" maxlength="40" autocomplete="nickname" aria-describedby="profile-nickname-hint" />
@@ -96,7 +96,7 @@
             <button type="submit" class="form-submit" id="profile-submit-btn"><span class="btn-label">Uložit</span></button>
           </form>
 
-          <form class="card profil-card account-subform" id="password-form" novalidate>
+          <form method="post" class="card profil-card account-subform" id="password-form" novalidate>
             <h3 class="card-label"><ion-icon name="settings-outline"></ion-icon> Změna hesla</h3>
             <!-- Skryté pole s e-mailem: správce hesel v prohlížeči podle něj pozná,
                  ke kterému účtu heslo patří. -->
@@ -118,7 +118,7 @@
             <button type="submit" class="form-submit" id="password-submit-btn"><span class="btn-label">Změnit heslo</span></button>
           </form>
 
-          <form class="card profil-card account-delete" id="delete-form" novalidate>
+          <form method="post" class="card profil-card account-delete" id="delete-form" novalidate>
             <h3 class="card-label"><ion-icon name="warning-outline"></ion-icon> Smazání účtu</h3>
             <p>Smaže účet i všechny údaje v něm, včetně přihlášky. Nejde vrátit zpět.</p>
             <div class="form-group">
@@ -138,7 +138,7 @@
           <!-- Tým se tu nevybírá — zakládá se / připojuje v záložce Tým.
                Uložení přihlášky tým nemění (kromě přechodu na sobotní
                program, který tým mít nemůže — to se potvrzuje). -->
-          <form class="reg-form card profil-card" id="reg-form" novalidate>
+          <form method="post" class="reg-form card profil-card" id="reg-form" novalidate>
             <div id="form-message" class="form-message"></div>
 
             <div class="form-group">
@@ -183,7 +183,7 @@
         <!-- ─── Tým ─── -->
         <div class="profil-panel" data-panel="tym" hidden>
           <h2 class="profil-panel-title" tabindex="-1">Tým</h2>
-          <div id="team-message" class="form-message"></div>
+          <div id="team-message" class="form-message" tabindex="-1"></div>
 
           <!-- Bez přihlášky -->
           <div class="card profil-card" id="team-no-registration" hidden>
@@ -199,7 +199,7 @@
 
           <!-- Víkend, zatím bez týmu -->
           <div id="team-free" class="profil-stack" hidden>
-            <form class="card profil-card account-subform" id="create-team-form" novalidate>
+            <form method="post" class="card profil-card account-subform" id="create-team-form" novalidate>
               <h3 class="card-label"><ion-icon name="flag-outline"></ion-icon> Založit tým</h3>
               <p class="team-form-hint">Stanete se kapitánem a dostanete kód, kterým se k vám připojí spoluhráči.</p>
               <div class="form-group">
@@ -209,7 +209,7 @@
               <button type="submit" class="form-submit" id="create-team-btn"><span class="btn-label">Založit tým</span></button>
             </form>
 
-            <form class="card profil-card account-subform" id="join-team-form" novalidate>
+            <form method="post" class="card profil-card account-subform" id="join-team-form" novalidate>
               <h3 class="card-label"><ion-icon name="people-outline"></ion-icon> Připojit se k týmu</h3>
               <div class="form-group">
                 <label for="join-team-code">Kód týmu od kapitána</label>
@@ -233,6 +233,8 @@
 
             <div class="card profil-card team-manage">
               <h3 class="card-label"><ion-icon name="settings-outline"></ion-icon> Správa</h3>
+              <!-- Výsledek akcí ve Správě — u tlačítek, ne nahoře (na mobilu by nebyl vidět). -->
+              <div id="team-manage-message" class="form-message" tabindex="-1"></div>
 
               <!-- Kód týmu: jen kapitán -->
               <div class="team-section" id="team-code-block" hidden>
@@ -246,7 +248,7 @@
                 <p class="team-form-hint">Spoluhráči ho zadají v profilu v záložce Tým. Po odebrání člena se kód změní.</p>
               </div>
 
-              <form class="team-section" id="team-rename-form" novalidate hidden>
+              <form method="post" class="team-section" id="team-rename-form" novalidate hidden>
                 <div class="form-group">
                   <label for="team-rename-input">Název týmu</label>
                   <div class="team-rename-wrap">

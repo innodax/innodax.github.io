@@ -7,7 +7,7 @@
   <!-- Přísná CSP: skripty jen z vlastní domény (knihovny jsou ve /vendor),
        spojení jen na náš Supabase projekt (adresa musí odpovídat js/supabase-config.js).
        challenges.cloudflare.com = captcha Turnstile (js/captcha.js). -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://pdwcchlnuagbgauunnqr.supabase.co wss://pdwcchlnuagbgauunnqr.supabase.co; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://pdwcchlnuagbgauunnqr.supabase.co wss://pdwcchlnuagbgauunnqr.supabase.co; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'none'" />
   <title>Zapomenuté heslo – Fokus Roll</title>
   <link rel="icon" type="image/svg+xml" href="/img/logos/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -29,7 +29,7 @@
 
       <div id="form-message" class="form-message"></div>
 
-      <form class="login-form" id="forgot-form" novalidate>
+      <form method="post" class="login-form" id="forgot-form" novalidate>
         <div class="form-group">
           <label for="email">E-mail</label>
           <input type="email" id="email" name="email" placeholder="vas@email.cz" autocomplete="email" required />

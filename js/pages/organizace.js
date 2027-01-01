@@ -20,13 +20,26 @@ function incompleteStatus(a) {
   return { label: 'Bez přihlášky', cls: 'muted' };
 }
 
+// pending_registration jsou metadata účtu, která si uživatel může přes API
+// přepsat na cokoliv — brát z nich jen textové hodnoty, jinak by jeden účet
+// (např. {"category": {"toString": 1}}) shodil vykreslení celého přehledu.
+function pendingText(v) {
+  return typeof v === 'string' ? v : '';
+}
+
 function describePending(p) {
-  if (!p) return '';
-  const parts = [CATEGORY_LABELS[p.category] || p.category || '?'];
-  if (p.teamMode === 'zalozit') parts.push('zakládá tým „' + (p.teamName || '') + '“');
-  if (p.teamMode === 'pripojit') parts.push('kód týmu ' + (p.inviteCode || ''));
-  if (p.note) parts.push('pozn.: ' + p.note);
+  if (!p || typeof p !== 'object') return '';
+  const category = pendingText(p.category);
+  const parts = [(Object.hasOwn(CATEGORY_LABELS, category) && CATEGORY_LABELS[category]) || category || '?'];
+  if (p.teamMode === 'zalozit') parts.push('zakládá tým „' + pendingText(p.teamName) + '“');
+  if (p.teamMode === 'pripojit') parts.push('kód týmu ' + pendingText(p.inviteCode));
+  if (pendingText(p.note)) parts.push('pozn.: ' + pendingText(p.note));
   return parts.join(', ');
+}
+
+// Tlačítka platby se v tabulce opakují — čtečka má slyšet i jméno.
+function paymentAriaLabel(r) {
+  return PAYMENT_LABELS[r.payment_status] + ': ' + fullName(r) + ', kliknutím přepnete';
 }
 
 document.getElementById('event-year').textContent = EVENT_YEAR;
@@ -125,6 +138,7 @@ function renderRows() {
     const payBtn = el('button', PAYMENT_LABELS[r.payment_status], 'org-pay ' + r.payment_status);
     payBtn.type = 'button';
     payBtn.title = 'Kliknutím přepnete stav platby';
+    payBtn.setAttribute('aria-label', paymentAriaLabel(r));
     payBtn.dataset.regId = r.registration_id;
     // Ukládá se zrovna (tabulka se překreslila třeba při psaní do hledání):
     // tlačítko zůstane zablokované, jinak by druhý klik platbu vrátil.
@@ -209,27 +223,36 @@ function renderIncomplete() {
   }
 
   incompleteAccounts.forEach((a) => {
-    const tr = el('tr');
-    tr.appendChild(el('td', fullName(a), 'org-name'));
-
-    const status = incompleteStatus(a);
-    const statusTd = el('td');
-    statusTd.appendChild(el('span', status.label, 'org-status ' + status.cls));
-    tr.appendChild(statusTd);
-
-    const contact = el('td', null, 'org-contact');
-    const mail = el('a', a.email);
-    mail.href = 'mailto:' + a.email;
-    const tel = el('a', formatPhone(a.phone));
-    tel.href = 'tel:' + a.phone;
-    contact.appendChild(mail);
-    contact.appendChild(tel);
-    tr.appendChild(contact);
-
-    tr.appendChild(el('td', describePending(a.pending_registration) || '–', 'org-note'));
-    tr.appendChild(el('td', formatDate(a.account_created_at), 'org-date'));
-    body.appendChild(tr);
+    // Chyba v jednom řádku (podivná data) nesmí zastavit zbytek přehledu.
+    try {
+      body.appendChild(incompleteRow(a));
+    } catch (err) {
+      console.error(err);
+    }
   });
+}
+
+function incompleteRow(a) {
+  const tr = el('tr');
+  tr.appendChild(el('td', fullName(a), 'org-name'));
+
+  const status = incompleteStatus(a);
+  const statusTd = el('td');
+  statusTd.appendChild(el('span', status.label, 'org-status ' + status.cls));
+  tr.appendChild(statusTd);
+
+  const contact = el('td', null, 'org-contact');
+  const mail = el('a', a.email);
+  mail.href = 'mailto:' + a.email;
+  const tel = el('a', formatPhone(a.phone));
+  tel.href = 'tel:' + a.phone;
+  contact.appendChild(mail);
+  contact.appendChild(tel);
+  tr.appendChild(contact);
+
+  tr.appendChild(el('td', describePending(a.pending_registration) || '–', 'org-note'));
+  tr.appendChild(el('td', formatDate(a.account_created_at), 'org-date'));
+  return tr;
 }
 
 function renderAll() {
@@ -275,6 +298,7 @@ async function togglePayment(r) {
   if (current) {
     current.disabled = false;
     current.textContent = PAYMENT_LABELS[r.payment_status];
+    current.setAttribute('aria-label', paymentAriaLabel(r));
     current.className = 'org-pay ' + r.payment_status;
   }
   if (error) {

@@ -7,6 +7,7 @@ const form = document.getElementById('reg-form');
 const topMessageEl = document.getElementById('form-message');
 const regMessageEl = document.getElementById('reg-message');
 const teamMessageEl = document.getElementById('team-message');
+const teamManageMessageEl = document.getElementById('team-manage-message');
 const submitBtn = document.getElementById('submit-btn');
 const loadErrorEl = document.getElementById('load-error');
 
@@ -84,11 +85,13 @@ showTab(tabFromHash() || DEFAULT_TAB);
 
 // ─── Tým ───
 
-function memberActionButton(text, className, onClick) {
+// ariaLabel: tlačítka se u každého hráče opakují — čtečka má slyšet i jméno.
+function memberActionButton(text, className, onClick, ariaLabel) {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = className;
   btn.textContent = text;
+  if (ariaLabel) btn.setAttribute('aria-label', ariaLabel);
   btn.addEventListener('click', onClick);
   return btn;
 }
@@ -162,32 +165,34 @@ async function loadTeamMembers(isCaptain) {
 
     actions.appendChild(memberActionButton('Předat kapitánství', 'team-link-btn', async () => {
       if (!confirm('Předat kapitánství hráči „' + name + '“? Kód týmu a správu členů pak uvidí jen nový kapitán.')) return;
+      clearTeamMessages();
       const { error: rpcError } = await supabaseClient.rpc('transfer_team_captain', {
         p_new_captain: row.profile_id,
         p_event_year: EVENT_YEAR,
       });
       if (rpcError) {
-        FormErrors.form(teamMessageEl, translateDbError(rpcError));
+        showTeamResult(teamManageMessageEl, translateDbError(rpcError), true);
         return;
       }
       await loadAndRender({ keepForm: true });
-      FormErrors.success(teamMessageEl, 'Kapitánem je teď ' + name + '.');
-    }));
+      showTeamResult(teamManageMessageEl, 'Kapitánem je teď ' + name + '.');
+    }, 'Předat kapitánství: ' + name));
 
     actions.appendChild(memberActionButton('Odebrat', 'team-link-btn team-link-btn--danger', async () => {
       if (!confirm('Opravdu odebrat „' + name + '“ z týmu?')) return;
+      clearTeamMessages();
       const { error: rpcError } = await supabaseClient.rpc('remove_team_member', {
         p_profile_id: row.profile_id,
         p_event_year: EVENT_YEAR,
       });
       if (rpcError) {
-        FormErrors.form(teamMessageEl, translateDbError(rpcError));
+        showTeamResult(teamManageMessageEl, translateDbError(rpcError), true);
         return;
       }
       // Databáze po odebrání vygeneruje nový kód týmu — načíst ho znovu.
       await loadAndRender({ keepForm: true });
-      FormErrors.success(teamMessageEl, name + ' už není v týmu. Kód týmu se změnil.');
-    }));
+      showTeamResult(teamManageMessageEl, name + ' už není v týmu. Kód týmu se změnil.');
+    }, 'Odebrat: ' + name));
 
     manageLi.appendChild(actions);
     manageList.appendChild(manageLi);
@@ -516,6 +521,23 @@ document.getElementById('cancel-registration-btn').addEventListener('click', asy
 
 // ─── Akce v záložce Tým ───
 
+// Hlášky záložky Tým: nahoře (založení / připojení — formulář je hned pod
+// ní) a v kartě Správa (akce u tlačítek dole).
+function clearTeamMessages() {
+  [teamMessageEl, teamManageMessageEl].forEach((el) => {
+    el.className = 'form-message';
+    el.textContent = '';
+  });
+}
+
+// Výsledek akce zobrazit a přesunout na něj focus: na mobilu by jinak zůstal
+// mimo obrazovku a po překreslení seznamu by focus spadl na <body>.
+function showTeamResult(el, text, isError = false) {
+  if (isError) FormErrors.form(el, text);
+  else FormErrors.success(el, text);
+  el.focus();
+}
+
 // Chyba akce týmu k poli, kam patří (err.field z DB: team_name / invite_code),
 // jinak do boxu nahoře v záložce.
 function showTeamError(err, teamMode, input) {
@@ -524,13 +546,14 @@ function showTeamError(err, teamMode, input) {
     FormErrors.field(input, err.message);
     input.focus();
   } else {
-    FormErrors.form(teamMessageEl, err.message);
+    showTeamResult(teamMessageEl, err.message, true);
   }
 }
 
 createTeamForm.addEventListener('submit', async (e) => {
   e.preventDefault();
-  FormErrors.clear(createTeamForm, teamMessageEl);
+  FormErrors.clear(createTeamForm);
+  clearTeamMessages();
   const teamName = createTeamInput.value.trim();
   if (!teamName) FormErrors.field(createTeamInput, 'Zadejte název týmu.');
   else validateMaxLength(createTeamInput, FIELD_LIMITS.teamName, 'Název týmu');
@@ -543,7 +566,7 @@ createTeamForm.addEventListener('submit', async (e) => {
     await saveTeamChoice('zalozit', { teamName });
     createTeamInput.value = '';
     await loadAndRender({ keepForm: true });
-    FormErrors.success(teamMessageEl, 'Tým je založený. Kód pro spoluhráče najdete níže.');
+    showTeamResult(teamMessageEl, 'Tým je založený. Kód pro spoluhráče najdete níže.');
   } catch (err) {
     showTeamError(err, 'zalozit', createTeamInput);
   }
@@ -552,7 +575,8 @@ createTeamForm.addEventListener('submit', async (e) => {
 
 joinTeamForm.addEventListener('submit', async (e) => {
   e.preventDefault();
-  FormErrors.clear(joinTeamForm, teamMessageEl);
+  FormErrors.clear(joinTeamForm);
+  clearTeamMessages();
   const inviteCode = joinTeamInput.value.trim();
   if (!inviteCode) FormErrors.field(joinTeamInput, 'Zadejte kód týmu.');
   if (FormErrors.focusFirst(joinTeamForm)) return;
@@ -564,7 +588,7 @@ joinTeamForm.addEventListener('submit', async (e) => {
     await saveTeamChoice('pripojit', { inviteCode });
     joinTeamInput.value = '';
     await loadAndRender({ keepForm: true });
-    FormErrors.success(teamMessageEl, 'Jste v týmu.');
+    showTeamResult(teamMessageEl, 'Jste v týmu.');
   } catch (err) {
     showTeamError(err, 'pripojit', joinTeamInput);
   }
@@ -575,14 +599,15 @@ leaveTeamBtn.addEventListener('click', async () => {
   if (!savedRegistration || !currentTeamId) return;
   const deleted = currentTeamSize === 1 ? ' Jste v něm sami, takže se tým smaže.' : '';
   if (!confirm('Opravdu chcete opustit tým „' + currentTeamName + '“?' + deleted)) return;
-  teamMessageEl.className = 'form-message';
+  clearTeamMessages();
   FormErrors.busy(leaveTeamBtn, true);
   try {
     await saveTeamChoice('sam');
     await loadAndRender({ keepForm: true });
-    FormErrors.success(teamMessageEl, 'Tým jste opustili.');
+    // Karta Správa po odchodu zmizí — výsledek nahoře nad formuláři týmu.
+    showTeamResult(teamMessageEl, 'Tým jste opustili.');
   } catch (err) {
-    FormErrors.form(teamMessageEl, err.message);
+    showTeamResult(teamManageMessageEl, err.message, true);
   }
   FormErrors.busy(leaveTeamBtn, false);
 });
@@ -603,7 +628,8 @@ document.getElementById('team-rename-form').addEventListener('submit', async (e)
   const input = document.getElementById('team-rename-input');
   const btn = document.getElementById('team-rename-btn');
   const newName = input.value.trim();
-  FormErrors.clear(e.currentTarget, teamMessageEl);
+  FormErrors.clear(e.currentTarget);
+  clearTeamMessages();
   if (!currentTeamId) return;
   // Chyba u pole (aria-invalid + aria-describedby), ne v boxu nahoře.
   if (!newName) FormErrors.field(input, 'Zadejte nový název týmu.');
@@ -622,12 +648,12 @@ document.getElementById('team-rename-form').addEventListener('submit', async (e)
       FormErrors.field(input, translateDbError(error));
       input.focus();
     } else {
-      FormErrors.form(teamMessageEl, translateDbError(error));
+      showTeamResult(teamManageMessageEl, translateDbError(error), true);
     }
     return;
   }
   await loadAndRender({ keepForm: true });
-  FormErrors.success(teamMessageEl, 'Tým byl přejmenován.');
+  showTeamResult(teamManageMessageEl, 'Tým byl přejmenován.');
 });
 
 // ─── Smazání účtu (s heslem) ───

@@ -260,3 +260,6 @@ html { scrollbar-gutter: stable; }
   cursor: default;
 }
 .account-delete .form-group { margin-top: 4px; }
+
+/* Hláška akcí ve Správě (pod nadpisem karty). */
+.team-manage > .form-message.visible { margin: 4px 0 14px; }

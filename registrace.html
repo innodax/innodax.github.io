@@ -6,7 +6,7 @@
   <!-- Přísná CSP: skripty jen z vlastní domény (knihovny jsou ve /vendor),
        spojení jen na náš Supabase projekt (adresa musí odpovídat js/supabase-config.js).
        challenges.cloudflare.com = captcha Turnstile (js/captcha.js). -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://pdwcchlnuagbgauunnqr.supabase.co wss://pdwcchlnuagbgauunnqr.supabase.co; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://pdwcchlnuagbgauunnqr.supabase.co wss://pdwcchlnuagbgauunnqr.supabase.co; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'none'" />
   <title>Registrace – Fokus Roll</title>
   <meta name="description" content="Registrace na Fokus Roll 2027 – turnaj v Dungeons &amp; Dragons a sobotní doprovodný program, 9.–11. 4. 2027, SVČ Fokus Nový Jičín." />
   <link rel="canonical" href="https://fokusroll.wz.cz/registrace" />
@@ -41,7 +41,7 @@
       <p>Vytvořte si účet a rovnou vyplňte přihlášku na turnaj.</p>
 
       <div class="reg-layout">
-        <form class="reg-form" id="reg-form" novalidate>
+        <form method="post" class="reg-form" id="reg-form" novalidate>
 
           <div class="form-divider">Účet</div>
           <div class="form-row">
