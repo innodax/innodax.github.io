@@ -18,7 +18,10 @@ html { scrollbar-gutter: stable; }
 /* Záložky v jednom řádku; na mobilu ikona nad popiskem. */
 .profil-tabs ul {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  /* Sloupců tolik, kolik je viditelných záložek (Organizace jen pro
+     organizátory). */
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 4px;
   margin: 0;
   padding: 4px;
@@ -52,7 +55,7 @@ html { scrollbar-gutter: stable; }
 }
 /* Úzký telefon: pět popisků se do řádku nevejde — mřížka 3 + 2. */
 @media (max-width: 480px) {
-  .profil-tabs ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .profil-tabs ul { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .profil-tabs a { font-size: 0.78rem; }
 }
 

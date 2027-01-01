@@ -37,16 +37,33 @@ let savedRegistration = null;
 // takže prohlížeč při změně kotvy nikam neskáče; přepnutí řeší showTab().
 // Neznámou kotvu (#obsah ze „Přeskočit na obsah“, tokeny ze Supabase odkazů)
 // záložky ignorují.
-const TABS = ['udaje', 'prihlaska', 'tym', 'program', 'platba'];
+const TABS = ['udaje', 'prihlaska', 'tym', 'program', 'platba', 'organizace'];
 // Starší adresy záložek, které se sloučily do jiné (Účet → Údaje).
 const TAB_ALIASES = { ucet: 'udaje' };
 const DEFAULT_TAB = 'udaje';
 const tabsEl = document.getElementById('profil-tabs');
 
+// Záložka Organizace jen pro organizátory. Nejdřív podle příznaku uloženého
+// v prohlížeči (ať neblikne), po ověření na serveru (refreshOrganizerFlag)
+// se případně opraví. Přístup k datům hlídá databáze, tohle je jen navigace.
+let organizerTab = isLikelyOrganizer(); // nav.js
+const organizerTabEl = document.getElementById('tab-organizace');
+organizerTabEl.hidden = !organizerTab;
+
 function tabFromHash() {
   const hash = window.location.hash.slice(1);
   const name = TAB_ALIASES[hash] || hash;
+  if (name === 'organizace' && !organizerTab) return null;
   return TABS.includes(name) ? name : null;
+}
+
+function setOrganizerTab(isOrganizer) {
+  organizerTab = isOrganizer;
+  organizerTabEl.hidden = !isOrganizer;
+  const current = document.querySelector('[data-panel]:not([hidden])')?.dataset.panel;
+  if (!isOrganizer && (current === 'organizace' || window.location.hash === '#organizace')) openTab(DEFAULT_TAB);
+  // Adresa /profil#organizace otevřená dřív, než se příznak ověřil.
+  if (isOrganizer && window.location.hash === '#organizace' && current !== 'organizace') showTab('organizace');
 }
 
 // focus: po výběru záložky uživatelem přesunout focus na nadpis panelu
@@ -424,8 +441,9 @@ async function loadAndRender({ keepForm = false } = {}) {
   const session = await requireSession();
   if (!session) return;
   currentUser = session.user;
+  // null = ověření se nepovedlo (síť) — nechat záložku, jak je.
   refreshOrganizerFlag().then((isOrganizer) => {
-    document.getElementById('organizer-card').hidden = !isOrganizer;
+    if (isOrganizer !== null) setOrganizerTab(isOrganizer);
   });
 
   const pending = getPendingRegistration(currentUser);

@@ -92,13 +92,13 @@ function authNavHtml() {
       drawer: '<div class="drawer-auth"><a href="/prihlaseni" class="drawer-cta">Přihlášení</a></div>',
     };
   }
-  const organizer = isLikelyOrganizer();
-  const sectionItems = PROFILE_SECTIONS
+  // Záložka Organizace v profilu jen pro organizátory.
+  const sections = isLikelyOrganizer()
+    ? [...PROFILE_SECTIONS, { hash: 'organizace', label: 'Organizace', short: 'Organizace' }]
+    : PROFILE_SECTIONS;
+  const sectionItems = sections
     .map((s) => `<li><a href="/profil#${s.hash}">${s.label}</a></li>`)
     .join('');
-  const organizerItem = organizer
-    ? '<li class="nav-user-sep"><a href="/organizace">Organizace – přihlášky</a></li>'
-    : '';
   const nav = `<div class="nav-user" id="nav-user">
         <button type="button" class="nav-cta nav-user-btn" id="nav-user-btn" aria-expanded="false" aria-controls="nav-user-menu">
           <ion-icon name="person-outline" aria-hidden="true"></ion-icon>
@@ -107,14 +107,12 @@ function authNavHtml() {
         </button>
         <ul class="nav-user-menu" id="nav-user-menu" hidden>
           ${sectionItems}
-          ${organizerItem}
           <li class="nav-user-sep"><button type="button" class="nav-user-logout" data-logout>Odhlásit se</button></li>
         </ul>
       </div>`;
   const drawer = `<div class="drawer-auth">
     <a href="/profil" class="drawer-cta">Můj profil</a>
-    <ul class="drawer-profile-links">${PROFILE_SECTIONS.map((s) => `<li><a href="/profil#${s.hash}">${s.short}</a></li>`).join('')}</ul>
-    ${organizer ? '<a href="/organizace" class="drawer-login">Organizace – přihlášky</a>' : ''}
+    <ul class="drawer-profile-links">${sections.map((s) => `<li><a href="/profil#${s.hash}">${s.short}</a></li>`).join('')}</ul>
     <button type="button" class="drawer-login drawer-logout" data-logout>Odhlásit se</button>
   </div>`;
   return { nav, drawer };

@@ -44,6 +44,8 @@
             <li><a href="#tym" data-tab="tym"><ion-icon name="people-outline" aria-hidden="true"></ion-icon><span>Tým</span></a></li>
             <li><a href="#program" data-tab="program"><ion-icon name="dice-outline" aria-hidden="true"></ion-icon><span>Program</span></a></li>
             <li><a href="#platba" data-tab="platba"><ion-icon name="cash-outline" aria-hidden="true"></ion-icon><span>Platba</span></a></li>
+            <!-- Jen pro organizátory (js/pages/profil.js, setOrganizerTab). -->
+            <li id="tab-organizace" hidden><a href="#organizace" data-tab="organizace"><ion-icon name="clipboard-outline" aria-hidden="true"></ion-icon><span>Organizace</span></a></li>
                       </ul>
         </nav>
 
@@ -51,11 +53,6 @@
         <div class="profil-panel" data-panel="udaje">
           <h2 class="profil-panel-title" tabindex="-1">Osobní údaje</h2>
 
-          <div class="card profil-card" id="organizer-card" hidden>
-            <h3 class="card-label"><ion-icon name="clipboard-outline"></ion-icon> Organizace</h3>
-            <p>Máte přístup k přehledu všech přihlášek, platbám a exportu.</p>
-            <a href="/organizace" class="btn-secondary" style="margin-top:14px;align-self:flex-start">Přehled přihlášek →</a>
-          </div>
 
           <form method="post" class="card profil-card account-subform" id="profile-form" novalidate>
             <div class="form-group">
@@ -270,6 +267,15 @@
                 <button type="button" class="team-link-btn team-link-btn--danger" id="leave-team-btn" hidden><span class="btn-label">Opustit tým</span></button>
               </div>
             </div>
+          </div>
+        </div>
+
+        <!-- ─── Organizace (jen organizátoři) ─── -->
+        <div class="profil-panel" data-panel="organizace" hidden>
+          <h2 class="profil-panel-title" tabindex="-1">Organizace</h2>
+          <div class="card profil-card">
+            <p>Máte přístup k přehledu všech přihlášek, platbám a exportu.</p>
+            <a href="/organizace" class="btn-primary" style="margin-top:14px;align-self:flex-start">Přehled přihlášek →</a>
           </div>
         </div>
 
