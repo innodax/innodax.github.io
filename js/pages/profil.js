@@ -273,6 +273,119 @@ async function loadStorytellerRoles() {
   document.getElementById('storyteller-program').hidden = !storytellerRoles?.program;
   setRoleTab('vypravec', !!storytellerRoles);
   if (storytellerRoles?.program) loadStorytellerGames();
+  if (storytellerRoles?.tournament) loadStorytellerBlocks();
+}
+
+// ─── Trojice vypravěčů (turnaj) ───
+const BLOCKS = [
+  { key: 'friday', label: 'Pátek', short: 'Pá' },
+  { key: 'saturday', label: 'Sobota', short: 'So' },
+  { key: 'sunday', label: 'Neděle', short: 'Ne' },
+];
+const NO_STORYTELLER = 'zatím neurčen';
+
+function trioSummary(trio) {
+  return BLOCKS.map((b) => b.short + ' ' + (trio[b.key] || NO_STORYTELLER)).join(' · ');
+}
+
+// Záložka Tým: trojice týmu (všichni členové) a výběr volné (kapitán).
+// Vypravěči jsou jen přezdívkou (kdo ji nemá, jménem) — dává je DB
+// (team_storyteller_trios). Chyba načtení (síť, migrace nespuštěná) jen
+// oddíl skryje.
+async function loadTeamTrios(isCaptain) {
+  const block = document.getElementById('team-trio-block');
+  const choose = document.getElementById('team-trio-choose');
+  const trios = await callRpcSafe('team_storyteller_trios');
+  if (!trios || trios.length === 0) {
+    block.hidden = true;
+    choose.hidden = true;
+    return;
+  }
+  const mine = trios.find((t) => t.mine);
+  const free = trios.filter((t) => !t.mine);
+
+  block.hidden = false;
+  const list = document.getElementById('team-trio-list');
+  list.replaceChildren(...(mine ? BLOCKS.map((b) => {
+    const li = document.createElement('li');
+    li.className = 'team-trio-row';
+    const label = document.createElement('span');
+    label.className = 'team-trio-block-name';
+    label.textContent = b.label;
+    const name = document.createElement('span');
+    name.className = mine[b.key] ? 'team-trio-storyteller' : 'team-trio-block-name';
+    name.textContent = mine[b.key] || NO_STORYTELLER;
+    li.append(label, name);
+    return li;
+  }) : []));
+  list.hidden = !mine;
+  const empty = document.getElementById('team-trio-empty');
+  empty.hidden = !!mine;
+  empty.textContent = isCaptain
+    ? 'Tým zatím nemá vybranou trojici vypravěčů. Vyberete ji ve Správě níže.'
+    : 'Tým zatím nemá vybranou trojici vypravěčů. Vybírá ji kapitán.';
+
+  choose.hidden = !isCaptain || free.length === 0;
+  if (choose.hidden) return;
+  document.getElementById('team-trio-choose-label').textContent = mine
+    ? 'Změnit trojici vypravěčů'
+    : 'Vybrat trojici vypravěčů';
+  document.getElementById('team-trio-free-list').replaceChildren(...free.map((trio) => {
+    const summary = trioSummary(trio);
+    const li = document.createElement('li');
+    const text = document.createElement('span');
+    text.className = 'team-trio-free';
+    text.textContent = summary;
+    li.append(text, memberActionButton('Vybrat', 'team-link-btn', async (e) => {
+      if (mine && !confirm('Změnit trojici vypravěčů? Současnou pak může vybrat jiný tým.')) return;
+      clearTeamMessages();
+      FormErrors.busy(e.currentTarget, true);
+      const { error } = await supabaseClient.rpc('choose_storyteller_trio', {
+        p_trio_id: trio.id,
+        p_event_year: EVENT_YEAR,
+      });
+      if (error) {
+        // Mezitím ji vybral jiný tým — seznam obnovit.
+        await loadAndRender({ keepForm: true });
+        showTeamResult(teamManageMessageEl, translateDbError(error), true);
+        return;
+      }
+      await loadAndRender({ keepForm: true });
+      showTeamResult(teamManageMessageEl, 'Trojice vypravěčů je vybraná.');
+    }, 'Vybrat trojici: ' + summary));
+    return li;
+  }));
+}
+
+// Záložka Vypravěč: bloky, ve kterých vedu, s týmem a přezdívkami hráčů.
+async function loadStorytellerBlocks() {
+  const blocks = await callRpcSafe('my_storyteller_blocks');
+  if (!blocks) return;
+  const list = document.getElementById('storyteller-blocks-list');
+  list.replaceChildren(...blocks.map((row) => {
+    const li = document.createElement('li');
+    li.className = 'program-game';
+    const title = document.createElement('h4');
+    title.className = 'program-game-title';
+    title.textContent = BLOCKS.find((b) => b.key === row.block)?.label || row.block;
+    const meta = document.createElement('p');
+    meta.className = 'program-game-meta';
+    meta.textContent = row.team_name ? 'Tým: ' + row.team_name : 'Trojici si zatím žádný tým nevybral.';
+    li.append(title, meta);
+    if (row.team_name) {
+      const players = Array.isArray(row.players) ? row.players : [];
+      const p = document.createElement('p');
+      p.className = 'program-game-players';
+      const label = document.createElement('strong');
+      label.textContent = 'Hráči: ';
+      // Vypravěč vidí jen přezdívky.
+      p.append(label, players.length ? players.map((n) => n || 'hráč bez přezdívky').join(', ') : 'zatím nikdo');
+      li.append(p);
+    }
+    return li;
+  }));
+  list.hidden = blocks.length === 0;
+  document.getElementById('storyteller-tournament-empty').hidden = blocks.length > 0;
 }
 
 // ─── Hry doprovodného programu ───
@@ -388,6 +501,7 @@ async function renderTeam(registration) {
   document.getElementById('team-rename-input').value = registration.teams.name;
 
   await loadTeamMembers(isCaptain);
+  await loadTeamTrios(isCaptain);
   // Kapitán s dalšími členy odejít nemůže (vysvětluje captain-leave-hint).
   leaveTeamBtn.hidden = isCaptain && currentTeamSize > 1;
 }

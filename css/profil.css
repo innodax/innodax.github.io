@@ -196,6 +196,10 @@ html { scrollbar-gutter: stable; }
 .program-game-desc { margin: 4px 0 0; font-size: 0.9rem; color: var(--light-gray); line-height: 1.7; white-space: pre-line; word-break: break-word; }
 .program-game-players { margin: 8px 0 0; font-size: 0.9rem; color: var(--light-gray); line-height: 1.7; }
 .program-game-players strong { color: var(--white); font-weight: 600; }
+.team-trio-block-name { color: var(--light-gray); min-width: 4.5em; }
+.team-trio-storyteller { color: var(--white); font-weight: 600; word-break: break-word; }
+.team-members-list li.team-trio-row { justify-content: flex-start; gap: 4px 12px; }
+.team-trio-free { color: var(--light-gray); font-size: 0.95rem; word-break: break-word; }
 .team-badge {
   font-size: 0.72rem;
   font-weight: 700;

@@ -233,6 +233,14 @@
                 <span class="form-label-static">Členové <span id="team-size-info"></span></span>
                 <ul id="team-members-list" class="team-members-list"></ul>
               </div>
+
+              <!-- Trojice vypravěčů (js/pages/profil.js, loadTeamTrios) — jen
+                   když organizátoři nějaké připravili. -->
+              <div class="team-section" id="team-trio-block" hidden>
+                <span class="form-label-static">Vypravěči</span>
+                <ul id="team-trio-list" class="team-members-list"></ul>
+                <p class="team-form-hint" id="team-trio-empty"></p>
+              </div>
             </div>
 
             <div class="card profil-card team-manage">
@@ -262,6 +270,12 @@
                 </div>
               </form>
 
+              <!-- Výběr trojice vypravěčů: jen kapitán, jen když jsou volné. -->
+              <div class="team-section" id="team-trio-choose" hidden>
+                <span class="form-label-static" id="team-trio-choose-label">Vybrat trojici vypravěčů</span>
+                <ul id="team-trio-free-list" class="team-manage-list"></ul>
+              </div>
+
               <div class="team-section" id="team-manage-members" hidden>
                 <span class="form-label-static">Spoluhráči</span>
                 <ul id="team-manage-list" class="team-manage-list"></ul>
@@ -282,7 +296,8 @@
           <h2 class="profil-panel-title" tabindex="-1">Vypravěč</h2>
           <div class="card profil-card" id="storyteller-tournament" hidden>
             <h3 class="card-label"><ion-icon name="trophy-outline"></ion-icon> Turnaj</h3>
-            <p>Vedete hry v turnaji. Rozpis bloků (pátek, sobota, neděle) a týmy, které si vás vyberou, se tu objeví, až organizátoři připraví trojice vypravěčů.</p>
+            <p id="storyteller-tournament-empty">Vedete hry v turnaji. Rozpis bloků (pátek, sobota, neděle) a týmy, které si vás vyberou, se tu objeví, až organizátoři připraví trojice vypravěčů.</p>
+            <ul class="program-games" id="storyteller-blocks-list" hidden></ul>
           </div>
           <div class="card profil-card" id="storyteller-program" hidden>
             <h3 class="card-label"><ion-icon name="dice-outline"></ion-icon> Doprovodný program</h3>
