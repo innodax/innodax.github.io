@@ -37,9 +37,9 @@ html { scrollbar-gutter: stable; }
 .org-tabs a[aria-current="page"] { color: var(--hot-orange); border-bottom-color: var(--hot-orange); }
 .org-tabs a:focus-visible { outline: 2px solid var(--hot-orange); outline-offset: 2px; }
 @media (max-width: 480px) {
-  /* Čtyři záložky v jednom řádku — bez ikon. */
-  .org-tabs ul { gap: 0 16px; }
-  .org-tabs a { font-size: 0.82rem; }
+  /* Všechny záložky v jednom řádku — bez ikon. */
+  .org-tabs ul { gap: 0 10px; justify-content: space-between; }
+  .org-tabs a { padding: 10px 0; font-size: 0.74rem; }
   .org-tabs a ion-icon { display: none; }
 }
 .section h2.org-panel-title { font-size: 1.4rem; margin: 0 0 16px; }
@@ -280,3 +280,16 @@ html { scrollbar-gutter: stable; }
 .org-switch:checked::after { transform: translateX(18px); background: var(--black); }
 .org-switch:focus-visible { outline: 2px solid var(--hot-orange); outline-offset: 2px; }
 .org-switch:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ── Trojice vypravěčů ── */
+.org-block-time { display: block; margin-top: 2px; font-weight: 400; letter-spacing: 0; text-transform: none; }
+.org-trio-person { display: flex; align-items: center; gap: 4px; }
+.org-trio-actions { display: flex; gap: 6px; }
+.org-trio-actions .btn-secondary { padding: 5px 10px; border-radius: 6px; font-size: 0.78rem; }
+.org-small-submit { width: auto; margin-top: 0; padding: 9px 16px; font-size: 0.85rem; }
+.org-plain-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 0.88rem; }
+.org-plain-list li { display: flex; align-items: center; gap: 4px; }
+.org-trio-team { padding-top: 16px; }
+#trio-fields { display: flex; flex-direction: column; gap: 14px; padding: 16px 0 12px; }
+.org-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.org-dialog-actions .btn-secondary { padding: 9px 16px; font-size: 0.85rem; }

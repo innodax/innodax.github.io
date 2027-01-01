@@ -11,7 +11,7 @@ const paymentEl = document.getElementById('filter-payment');
 // ─── Záložky ───
 // Každá má adresu /administrace#<název>. Panely nemají id shodné s kotvou,
 // takže prohlížeč nikam neskáče. Neznámou kotvu (#obsah) ignorují.
-const TABS = ['prehled', 'uzivatele', 'prihlasky', 'tymy'];
+const TABS = ['prehled', 'uzivatele', 'prihlasky', 'tymy', 'trojice'];
 const DEFAULT_TAB = 'prehled';
 const tabsEl = document.getElementById('org-tabs');
 const panelsEl = document.getElementById('org-panels');
@@ -53,6 +53,8 @@ let registrations = [];
 let incompleteAccounts = [];
 // Všechny účty (organizer_accounts): záložka Uživatelé a detail uživatele.
 let accounts = [];
+// Trojice vypravěčů turnaje (organizer_trios): jen ID, jména jsou v accounts.
+let trios = [];
 
 // Proč účet nemá přihlášku — pořadí odpovídá tomu, co je potřeba udělat:
 // nepotvrzený e-mail → připomenout potvrzení; čekající údaje → přihláška
@@ -341,6 +343,7 @@ function renderAll() {
   renderIncomplete();
   renderTeams();
   renderUsers();
+  renderTrios();
   if (detailEl.open) renderDetail();
 }
 
@@ -434,6 +437,16 @@ async function refreshAccounts() {
   if (detailEl.open) renderDetail();
 }
 
+// Role a trojice spolu souvisí (odebrání role uvolní trojici, trojice je
+// vidět v detailu) — po změně obnovit obojí.
+async function refreshStorytellers() {
+  await Promise.all([fetchAccounts(), fetchTrios()]);
+  renderUsers();
+  renderTrios();
+  if (trioEditorEl.open) renderTrioOptions();
+  if (detailEl.open) renderDetail();
+}
+
 function accountStatus(a) {
   if (a.registration_id) return CATEGORY_LABELS[a.category] || a.category;
   return a.email_confirmed ? 'Bez přihlášky' : 'Nepotvrzený e-mail';
@@ -493,7 +506,14 @@ function renderUsers() {
 const detailEl = document.getElementById('user-detail');
 const detailTitleEl = document.getElementById('user-detail-title');
 const detailBodyEl = document.getElementById('user-detail-body');
-const BLOCK_LABELS = { friday: 'Pátek', saturday: 'Sobota', sunday: 'Neděle' };
+// Bloky turnaje. Časy jsou stejné jako v harmonogramu na turnaj.html —
+// při změně upravit na obou místech.
+const BLOCKS = [
+  { key: 'friday', label: 'Pátek', round: '1. kolo', time: '19:00–23:00' },
+  { key: 'saturday', label: 'Sobota', round: '2. kolo', time: '9:00–13:00' },
+  { key: 'sunday', label: 'Neděle', round: 'Finále', time: '9:00–13:00' },
+];
+const BLOCK_LABELS = Object.fromEntries(BLOCKS.map((b) => [b.key, b.label]));
 const GAME_TYPE_LABELS = { rpg: 'RPG', larp: 'Larp' };
 
 let detailId = null;
@@ -695,8 +715,328 @@ async function setStorytellerRole(a, role, input) {
     if (detailEl.open) renderDetail();
     if (error) FormErrors.form(messageEl, fullName(a) + ': ' + message.text);
   }
-  await refreshAccounts();
+  await refreshStorytellers();
 }
+
+// ─── Trojice vypravěčů ───
+const triosMessageEl = document.getElementById('trios-message');
+const triosResultEl = document.getElementById('trios-result');
+const trioEditorEl = document.getElementById('trio-editor');
+const trioTitleEl = document.getElementById('trio-editor-title');
+const trioFormEl = document.getElementById('trio-form');
+const trioEditorMessageEl = document.getElementById('trio-editor-message');
+const trioSaveBtn = document.getElementById('trio-save');
+const NO_STORYTELLER = 'zatím neurčený';
+
+// Stejně jako fetchAccounts: samostatná chyba, zbytek administrace běží dál.
+let triosRequest = 0;
+let triosError = null;
+async function fetchTrios() {
+  const request = ++triosRequest;
+  let data, error;
+  try {
+    ({ data, error } = await supabaseClient.rpc('organizer_trios', { p_event_year: EVENT_YEAR }));
+  } catch (err) {
+    error = err;
+  }
+  if (request !== triosRequest) return;
+  triosError = error ? translateDbError(error) : null;
+  if (!error) trios = data || [];
+}
+
+function accountById(id) {
+  return accounts.find((a) => a.profile_id === id) || null;
+}
+
+// Jméno a příjmení, v závorce přezdívka — ať se lidé nepletou.
+function storytellerLabel(a) {
+  if (!a) return 'neznámý účet';
+  return fullName(a) + (a.nickname ? ' (' + a.nickname + ')' : '');
+}
+
+function isCompleteTrio(t) {
+  return BLOCKS.every((b) => t[b.key + '_id']);
+}
+
+// „Jan Novák, zatím neurčený, Eva Malá“ — do potvrzení a popisků tlačítek.
+function trioText(t) {
+  return BLOCKS.map((b) => {
+    const id = t[b.key + '_id'];
+    return id ? storytellerLabel(accountById(id)) : NO_STORYTELLER;
+  }).join(', ');
+}
+
+function teamsWithoutTrio() {
+  const taken = new Set(trios.map((t) => t.team_id).filter(Boolean));
+  const teams = new Map();
+  registrations.forEach((r) => {
+    if (r.team_id && !taken.has(r.team_id)) teams.set(r.team_id, r.team_name);
+  });
+  return [...teams.values()].sort((a, b) => a.localeCompare(b, 'cs'));
+}
+
+function tournamentStorytellers() {
+  return accounts
+    .filter((a) => a.runs_tournament)
+    .sort((a, b) => a.last_name.localeCompare(b.last_name, 'cs') || a.first_name.localeCompare(b.first_name, 'cs'));
+}
+
+function renderTriosHead() {
+  const row = document.getElementById('trios-head');
+  row.replaceChildren(...BLOCKS.map((b) => {
+    const th = el('th', b.label);
+    th.appendChild(el('span', b.round + ' · ' + b.time, 'org-block-time'));
+    return th;
+  }), el('th', 'Tým'), el('th', 'Akce'));
+}
+
+function trioPersonCell(id) {
+  const td = el('td');
+  if (!id) {
+    td.appendChild(el('span', NO_STORYTELLER, 'org-muted'));
+    return td;
+  }
+  const account = accountById(id);
+  const person = el('div', null, 'org-trio-person');
+  person.appendChild(el('span', storytellerLabel(account)));
+  if (account) person.appendChild(detailButton(account));
+  td.appendChild(person);
+  // Jen po ručním zásahu v Supabase — web při odebrání role trojici uvolní.
+  if (account && !account.runs_tournament) td.appendChild(el('p', 'Nemá roli „Vede turnaj“.', 'org-warning'));
+  return td;
+}
+
+function trioButton(label, t, onClick) {
+  const btn = el('button', label, 'btn-secondary');
+  btn.type = 'button';
+  btn.setAttribute('aria-label', label + ' trojici: ' + trioText(t));
+  btn.addEventListener('click', () => onClick(btn));
+  return btn;
+}
+
+function renderTrios() {
+  const ready = !triosError && accounts.length > 0;
+  // Po chybě nechat poslední načtená data, jen když nějaká jsou.
+  document.getElementById('trios-content').hidden = !ready && !(trios.length && accounts.length);
+  if (ready) triosMessageEl.className = 'form-message';
+  else FormErrors.form(triosMessageEl, 'Trojice se nepodařilo načíst. ' + (triosError || 'Chybí seznam uživatelů.'));
+
+  const teams = teamsWithoutTrio();
+  const stats = document.getElementById('trios-stats');
+  stats.replaceChildren(...[
+    ['Volné', trios.filter((t) => !t.team_id && isCompleteTrio(t)).length],
+    ['Obsazené', trios.filter((t) => t.team_id).length],
+    ['Rozpracované', trios.filter((t) => !t.team_id && !isCompleteTrio(t)).length],
+    ['Týmů bez trojice', teams.length],
+  ].map(([label, value]) => {
+    const tile = el('div', null, 'org-stat');
+    tile.append(el('span', String(value), 'org-stat-value'), el('span', label, 'org-stat-label'));
+    return tile;
+  }));
+
+  const body = document.getElementById('trios-rows');
+  body.textContent = '';
+  if (trios.length === 0) {
+    const tr = el('tr');
+    const td = el('td', 'Zatím žádné trojice.', 'org-empty');
+    td.colSpan = BLOCKS.length + 2;
+    tr.appendChild(td);
+    body.appendChild(tr);
+  }
+  trios.forEach((t) => {
+    const tr = el('tr');
+    tr.append(...BLOCKS.map((b) => trioPersonCell(t[b.key + '_id'])));
+
+    const team = el('td');
+    if (t.team_id) {
+      team.appendChild(el('strong', t.team_name));
+      if (!isCompleteTrio(t)) team.appendChild(el('p', 'Chybí vypravěč.', 'org-warning'));
+    } else {
+      team.appendChild(el('span', isCompleteTrio(t) ? 'volná' : 'rozpracovaná', 'org-status muted'));
+    }
+    tr.appendChild(team);
+
+    const actions = el('div', null, 'org-trio-actions');
+    const edit = trioButton('Upravit', t, () => openTrioEditor(t));
+    edit.dataset.trioEdit = t.id;
+    actions.append(edit, t.team_id ? trioButton('Uvolnit', t, (btn) => releaseTrio(t, btn)) : trioButton('Smazat', t, (btn) => deleteTrio(t, btn)));
+    const actionsTd = el('td');
+    actionsTd.appendChild(actions);
+    tr.appendChild(actionsTd);
+    body.appendChild(tr);
+  });
+
+  const teamsEl = document.getElementById('trios-teams');
+  teamsEl.replaceChildren(...(teams.length ? teams.map((name) => el('li', name)) : [el('li', 'Všechny týmy mají trojici.', 'org-muted')]));
+
+  const available = tournamentStorytellers()
+    .map((a) => ({ a, led: BLOCKS.filter((b) => trios.some((t) => t[b.key + '_id'] === a.profile_id)) }))
+    .filter(({ led }) => led.length < BLOCKS.length);
+  document.getElementById('trios-available').replaceChildren(...(available.length ? available.map(({ a, led }) => {
+    const li = el('li');
+    const free = BLOCKS.filter((b) => !led.includes(b)).map((b) => b.label.toLowerCase()).join(', ');
+    li.append(el('span', storytellerLabel(a) + ' – volno: ' + free + (led.length ? '; vede: ' + led.map((b) => b.label.toLowerCase()).join(', ') : '')), detailButton(a));
+    return li;
+  }) : [el('li', 'Nikdo.', 'org-muted')]));
+}
+
+// Uvolnění / smazání: potvrdit, provést, obnovit. Chyba i úspěch nad tabulkou.
+async function changeTrio(rpc, t, btn, question, done) {
+  if (!confirm(question)) return;
+  FormErrors.busy(btn, true);
+  let error;
+  try {
+    ({ error } = await supabaseClient.rpc(rpc, { p_trio_id: t.id, p_version: t.version }));
+  } catch (err) {
+    error = err;
+  }
+  await refreshStorytellers(); // i po chybě — trojice se mohla mezitím změnit
+  if (error) FormErrors.form(triosResultEl, translateDbError(error));
+  else FormErrors.success(triosResultEl, done);
+  // Tlačítko překreslením zmizelo — focus na úpravu téže trojice, jinak na novou.
+  focusTrioButton(t.id);
+}
+
+function releaseTrio(t, btn) {
+  return changeTrio('organizer_release_trio', t, btn,
+    'Odebrat trojici týmu „' + t.team_name + '“? Tým bude muset vybrat jinou a tuhle si může vzít kdokoli.',
+    'Trojice je uvolněná.');
+}
+
+function deleteTrio(t, btn) {
+  return changeTrio('organizer_delete_trio', t, btn, 'Smazat trojici ' + trioText(t) + '?', 'Trojice je smazaná.');
+}
+
+function focusTrioButton(trioId) {
+  const btn = [...document.querySelectorAll('[data-trio-edit]')].find((b) => b.dataset.trioEdit === trioId)
+    || document.getElementById('trio-new-btn');
+  btn.focus();
+}
+
+// ── Okno Nová trojice / Upravit ──
+// Trojice, jak vypadala při otevření (null = nová). Ukládá se s její
+// verzí: když se mezitím změnila, databáze uložení odmítne.
+let editedTrio = null;
+
+function trioSelect(block) {
+  return document.getElementById('trio-' + block.key);
+}
+
+function openTrioEditor(t) {
+  editedTrio = t;
+  triosResultEl.className = 'form-message';
+  trioEditorMessageEl.className = 'form-message';
+  trioTitleEl.textContent = t ? 'Upravit trojici' : 'Nová trojice';
+  const teamEl = document.getElementById('trio-editor-team');
+  teamEl.hidden = !t?.team_id;
+  teamEl.textContent = t?.team_id ? 'Trojici má tým „' + t.team_name + '“. Změnu uvidí v profilu, upozornění nedostane.' : '';
+  document.getElementById('trio-fields').replaceChildren(...BLOCKS.map((b) => {
+    const group = el('div', null, 'form-group');
+    const label = el('label', b.label + ' (' + b.round + ', ' + b.time + ')');
+    label.htmlFor = 'trio-' + b.key;
+    const select = el('select');
+    select.id = 'trio-' + b.key;
+    select.addEventListener('change', () => {
+      trioEditorMessageEl.className = 'form-message'; // výběr se opravuje
+      renderTrioOptions();
+    });
+    group.append(label, select);
+    return group;
+  }));
+  renderTrioOptions(t || {});
+  trioEditorEl.showModal();
+  trioTitleEl.focus();
+  document.body.style.overflow = 'hidden';
+}
+
+// Naplní výběry. Nedostupné vypravěče ukáže zašedlé s důvodem. Bez
+// parametru zachová, co je zrovna vybrané (změna výběru, obnovení dat).
+function renderTrioOptions(initial) {
+  const chosen = Object.fromEntries(BLOCKS.map((b) => [
+    b.key,
+    (initial ? initial[b.key + '_id'] : trioSelect(b).value) || '',
+  ]));
+  const storytellers = tournamentStorytellers();
+  BLOCKS.forEach((b) => {
+    const key = b.key + '_id';
+    const options = [new Option(NO_STORYTELLER, '')];
+    // Vybraný (nebo původní) vypravěč v nabídce zůstane, i když roli nemá.
+    const extra = [...new Set([chosen[b.key], editedTrio?.[key]])]
+      .filter((id) => id && !storytellers.some((a) => a.profile_id === id));
+    [...extra.map((id) => ({ id, account: accountById(id), noRole: true })),
+      ...storytellers.map((a) => ({ id: a.profile_id, account: a }))].forEach(({ id, account, noRole }) => {
+      const other = trios.find((t) => t.id !== editedTrio?.id && t[key] === id);
+      const sameTrio = BLOCKS.find((x) => x !== b && chosen[x.key] === id);
+      let reason = '';
+      if (other) reason = other.team_name ? 'vede tým ' + other.team_name : 'je v jiné trojici';
+      else if (sameTrio) reason = 'vybraný na blok ' + sameTrio.label.toLowerCase();
+      else if (noRole) reason = 'nemá roli „Vede turnaj“';
+      const option = new Option(storytellerLabel(account) + (reason ? ' – ' + reason : ''), id);
+      option.disabled = !!(other || sameTrio) && chosen[b.key] !== id;
+      options.push(option);
+    });
+    const select = trioSelect(b);
+    select.replaceChildren(...options);
+    select.value = chosen[b.key];
+  });
+}
+
+async function saveTrio(e) {
+  e.preventDefault();
+  if (trioSaveBtn.disabled) return;
+  const t = editedTrio;
+  const ids = Object.fromEntries(BLOCKS.map((b) => [b.key, trioSelect(b).value || null]));
+  trioEditorMessageEl.className = 'form-message';
+  if (!BLOCKS.some((b) => ids[b.key])) {
+    FormErrors.form(trioEditorMessageEl, 'Vyberte aspoň jednoho vypravěče.' + (t ? ' Celou trojici můžete smazat v rozpisu.' : ''));
+    return;
+  }
+  if (t && BLOCKS.every((b) => ids[b.key] === t[b.key + '_id'])) { // beze změny
+    trioEditorEl.close();
+    return;
+  }
+  if (t?.team_id && !confirm('Trojici má tým „' + t.team_name + '“. Opravdu mu změnit vypravěče?')) return;
+
+  FormErrors.busy(trioSaveBtn, true);
+  let error;
+  try {
+    ({ error } = await supabaseClient.rpc('organizer_save_trio', {
+      p_event_year: EVENT_YEAR,
+      p_trio_id: t ? t.id : null,
+      p_version: t ? t.version : null,
+      p_friday_id: ids.friday,
+      p_saturday_id: ids.saturday,
+      p_sunday_id: ids.sunday,
+    }));
+  } catch (err) {
+    error = err;
+  }
+  await refreshStorytellers(); // i po chybě — ať nabídka odpovídá skutečnosti
+  FormErrors.busy(trioSaveBtn, false);
+
+  const stillOpen = trioEditorEl.open && editedTrio === t;
+  if (error) {
+    // Trojice se od otevření okna změnila: další uložení by odmítla taky.
+    const changed = t && trios.find((x) => x.id === t.id)?.version !== t.version;
+    const text = 'Neuloženo. ' + translateDbError(error)
+      + (changed && stillOpen ? ' Zavřete toto okno a úpravu otevřete znovu.' : '');
+    // Výběr v okně zůstává. Zavřené okno → hláška nad rozpisem.
+    FormErrors.form(stillOpen ? trioEditorMessageEl : triosResultEl, text);
+    return;
+  }
+  FormErrors.success(triosResultEl, t ? 'Trojice je uložená.' : 'Trojice je vytvořená.');
+  if (stillOpen) trioEditorEl.close();
+}
+
+trioFormEl.addEventListener('submit', saveTrio);
+trioEditorEl.addEventListener('close', () => {
+  document.body.style.overflow = '';
+  focusTrioButton(editedTrio?.id);
+});
+document.getElementById('trio-editor-close').addEventListener('click', () => trioEditorEl.close());
+document.getElementById('trio-cancel').addEventListener('click', () => trioEditorEl.close());
+document.getElementById('trio-new-btn').addEventListener('click', () => openTrioEditor(null));
+renderTriosHead();
 
 let loadingRegistrations = false;
 
@@ -714,6 +1054,7 @@ async function loadRegistrations() {
     supabaseClient.rpc('organizer_registrations', { p_event_year: EVENT_YEAR }),
     supabaseClient.rpc('organizer_incomplete_accounts', { p_event_year: EVENT_YEAR }),
     fetchAccounts(),
+    fetchTrios(),
   ]);
   loadingRegistrations = false;
   FormErrors.busy(reloadBtn, false);

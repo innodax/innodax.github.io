@@ -44,6 +44,7 @@
             <li><a href="#uzivatele" data-tab="uzivatele"><ion-icon name="person-circle-outline" aria-hidden="true"></ion-icon><span>Uživatelé</span></a></li>
             <li><a href="#prihlasky" data-tab="prihlasky"><ion-icon name="clipboard-outline" aria-hidden="true"></ion-icon><span>Přihlášky</span></a></li>
             <li><a href="#tymy" data-tab="tymy"><ion-icon name="people-outline" aria-hidden="true"></ion-icon><span>Týmy</span></a></li>
+            <li><a href="#trojice" data-tab="trojice"><ion-icon name="book-outline" aria-hidden="true"></ion-icon><span>Trojice</span></a></li>
           </ul>
         </nav>
 
@@ -177,6 +178,34 @@
             <div class="org-teams" id="org-teams"></div>
           </div>
 
+          <div data-panel="trojice" hidden>
+            <h2 class="org-panel-title" tabindex="-1">Trojice vypravěčů</h2>
+            <p class="org-intro">Kapitáni vybírají z volných trojic. Rozpracované (s prázdným blokem) týmy nevidí. Smazat jde jen trojici bez týmu, obsazenou nejdřív uvolněte.</p>
+            <div id="trios-message" class="form-message"></div>
+            <div id="trios-result" class="form-message"></div>
+            <div id="trios-content">
+              <div class="org-stats" id="trios-stats"></div>
+              <div class="org-subheading-row">
+                <h3 class="org-subheading">Rozpis</h3>
+                <button type="button" class="form-submit org-small-submit" id="trio-new-btn">Nová trojice</button>
+              </div>
+              <div class="org-table-wrap">
+                <table class="org-table">
+                  <thead>
+                    <!-- Bloky vypisuje js/pages/administrace.js (BLOCKS). -->
+                    <tr id="trios-head"></tr>
+                  </thead>
+                  <tbody id="trios-rows"></tbody>
+                </table>
+              </div>
+              <h3 class="org-subheading">Týmy bez trojice</h3>
+              <ul class="org-plain-list" id="trios-teams"></ul>
+              <h3 class="org-subheading">Vypravěči s volným blokem</h3>
+              <p class="org-intro">Vypravěči turnaje, kteří nevedou všechny tři bloky, třeba možní náhradníci.</p>
+              <ul class="org-plain-list" id="trios-available"></ul>
+            </div>
+          </div>
+
         </div>
       </div>
     </div>
@@ -190,6 +219,24 @@
       <button type="button" class="org-icon-btn" id="user-detail-close" aria-label="Zavřít"><ion-icon name="close-outline" aria-hidden="true"></ion-icon></button>
     </div>
     <div class="org-detail-body" id="user-detail-body"></div>
+  </dialog>
+
+  <!-- Nová trojice / úprava (openTrioEditor v js/pages/administrace.js). -->
+  <dialog class="org-detail" id="trio-editor" aria-labelledby="trio-editor-title">
+    <div class="org-detail-head">
+      <h2 id="trio-editor-title" tabindex="-1"></h2>
+      <button type="button" class="org-icon-btn" id="trio-editor-close" aria-label="Zavřít"><ion-icon name="close-outline" aria-hidden="true"></ion-icon></button>
+    </div>
+    <form class="org-detail-body" id="trio-form" novalidate>
+      <p class="org-trio-team" id="trio-editor-team" hidden></p>
+      <div id="trio-fields"></div>
+      <p class="org-muted">Nabízejí se jen lidé s rolí „Vede turnaj“ (nastavíte ji v záložce Uživatelé).</p>
+      <div id="trio-editor-message" class="form-message"></div>
+      <div class="org-dialog-actions">
+        <button type="button" class="btn-secondary" id="trio-cancel">Zrušit</button>
+        <button type="submit" class="form-submit org-small-submit" id="trio-save"><span class="btn-label">Uložit</span></button>
+      </div>
+    </form>
   </dialog>
 
   </main>
