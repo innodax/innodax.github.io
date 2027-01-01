@@ -506,10 +506,33 @@ async function renderTeam(registration) {
   leaveTeamBtn.hidden = isCaptain && currentTeamSize > 1;
 }
 
-// Změna týmu přes stejnou DB funkci jako uložení přihlášky — ostatní údaje
-// se pošlou tak, jak jsou uložené (savedRegistration), ne z formuláře.
+// Aktuální přihláška přímo z DB (bez překreslení stránky). Vyhodí výjimku
+// s přeloženou hláškou, když se načíst nepovede.
+async function fetchCurrentRegistration() {
+  const { data, error } = await supabaseClient
+    .from('tournament_registrations')
+    .select('category, experience, interested_in_food, interested_in_sleepover, note, team_id')
+    .eq('profile_id', currentUser.id)
+    .eq('event_year', EVENT_YEAR)
+    .maybeSingle();
+  if (error) throw new Error(translateDbError(error));
+  return data;
+}
+
+const STALE_REGISTRATION_MESSAGE = 'Přihláška se mezitím změnila, třeba v jiném okně nebo zařízení. Níže je aktuální stav.';
+
+// Změna týmu přes stejnou DB funkci jako uložení přihlášky. Ostatní údaje
+// se pošlou tak, jak jsou TEĎ v databázi (ne ze stránky načtené třeba před
+// hodinou — přepsala by stravu, poznámku nebo kategorii změněnou v jiném
+// okně). Když se mezitím změnil tým nebo kategorie, akce se neprovede
+// (err.stale) — stránka ukazuje neplatný stav.
 async function saveTeamChoice(teamMode, { teamName = '', inviteCode = '' } = {}) {
-  const r = savedRegistration;
+  const r = await fetchCurrentRegistration();
+  if (!r || r.category !== savedRegistration?.category || r.team_id !== (savedRegistration?.team_id ?? null)) {
+    const err = new Error(STALE_REGISTRATION_MESSAGE);
+    err.stale = true;
+    throw err;
+  }
   await completeTournamentRegistration({
     category: r.category,
     experience: r.experience || '',
@@ -520,6 +543,31 @@ async function saveTeamChoice(teamMode, { teamName = '', inviteCode = '' } = {})
     teamName,
     inviteCode,
   });
+}
+
+// Týmová akce skončila chybou. Buď je stránka neaktuální (err.stale), nebo
+// mohla akce na serveru projít a jen nedorazila odpověď (výpadek signálu) —
+// pak by opakování hlásilo třeba „Tým s tímto názvem už existuje“. Podle
+// aktuální přihlášky v DB vrátí: 'stale' (stránka se překreslí), 'done'
+// (akce ve skutečnosti proběhla, stránka se překreslí) nebo 'failed'.
+async function resolveTeamActionError(err, teamMode) {
+  let current;
+  try {
+    current = await fetchCurrentRegistration();
+  } catch {
+    return 'failed'; // pořád bez spojení — původní chyba
+  }
+  if (err.stale) {
+    await loadAndRender({ keepForm: true });
+    return 'stale';
+  }
+  const previousTeam = savedRegistration?.team_id ?? null;
+  const done = teamMode === 'sam'
+    ? !!current && !current.team_id && !!previousTeam
+    : !!current?.team_id && current.team_id !== previousTeam;
+  if (!done) return 'failed';
+  await loadAndRender({ keepForm: true });
+  return 'done';
 }
 
 // ─── Platba ───
@@ -828,7 +876,12 @@ createTeamForm.addEventListener('submit', async (e) => {
     await loadAndRender({ keepForm: true });
     showTeamResult(teamMessageEl, 'Tým je založený. Kód pro spoluhráče najdete níže.');
   } catch (err) {
-    showTeamError(err, 'zalozit', createTeamInput);
+    const outcome = await resolveTeamActionError(err, 'zalozit');
+    if (outcome === 'done') {
+      createTeamInput.value = '';
+      showTeamResult(teamMessageEl, 'Tým je založený. Kód pro spoluhráče najdete níže.');
+    } else if (outcome === 'stale') showTeamResult(teamMessageEl, err.message, true);
+    else showTeamError(err, 'zalozit', createTeamInput);
   }
   FormErrors.busy(btn, false);
 });
@@ -850,7 +903,12 @@ joinTeamForm.addEventListener('submit', async (e) => {
     await loadAndRender({ keepForm: true });
     showTeamResult(teamMessageEl, 'Jste v týmu.');
   } catch (err) {
-    showTeamError(err, 'pripojit', joinTeamInput);
+    const outcome = await resolveTeamActionError(err, 'pripojit');
+    if (outcome === 'done') {
+      joinTeamInput.value = '';
+      showTeamResult(teamMessageEl, 'Jste v týmu.');
+    } else if (outcome === 'stale') showTeamResult(teamMessageEl, err.message, true);
+    else showTeamError(err, 'pripojit', joinTeamInput);
   }
   FormErrors.busy(btn, false);
 });
@@ -867,7 +925,11 @@ leaveTeamBtn.addEventListener('click', async () => {
     // Karta Správa po odchodu zmizí — výsledek nahoře nad formuláři týmu.
     showTeamResult(teamMessageEl, 'Tým jste opustili.');
   } catch (err) {
-    showTeamResult(teamManageMessageEl, err.message, true);
+    const outcome = await resolveTeamActionError(err, 'sam');
+    if (outcome === 'done') showTeamResult(teamMessageEl, 'Tým jste opustili.');
+    // Po překreslení může karta Správa zmizet (už není v týmu) — hláška nahoru.
+    else if (outcome === 'stale') showTeamResult(teamMessageEl, err.message, true);
+    else showTeamResult(teamManageMessageEl, err.message, true);
   }
   FormErrors.busy(leaveTeamBtn, false);
 });

@@ -1076,6 +1076,16 @@ grant execute on function public.my_storyteller_games(int) to authenticated;
 --   delete from public.organizers
 --   where profile_id = (select id from auth.users where email = 'nekdo@example.cz');
 --
+-- POZOR při mazání účtu v Dashboardu (Authentication → Users): smazání
+-- účtu KAPITÁNA smaže i jeho tým (teams.created_by … on delete cascade) —
+-- členové zůstanou bez týmu a vybraná trojice vypravěčů se uvolní. Před
+-- smazáním proto předat kapitánství jinému členovi, třeba:
+--   update public.teams set created_by =
+--     (select id from auth.users where email = 'novy-kapitan@example.cz')
+--   where created_by = (select id from auth.users where email = 'mazany@example.cz');
+-- (nový kapitán musí být členem téhož týmu). Smazání z webu (delete_my_account)
+-- kapitána s dalšími členy odmítne samo.
+--
 -- Organizátoři nedostávají žádné obecné RLS politiky na ostatní tabulky —
 -- všechno jde přes níže uvedené funkce, které oprávnění ověřují samy.
 -- Je tak na jednom místě vidět, co přesně organizátor vidí a smí měnit.
