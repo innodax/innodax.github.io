@@ -15,51 +15,51 @@ html { scrollbar-gutter: stable; }
 }
 .profil-card { width: 100%; }
 
-/* Záložky v jednom řádku; na mobilu ikona nad popiskem. */
+/* Záložky stejně jako v administraci (css/administrace.css, .org-tabs):
+   text s ikonou, vybraná podtržená oranžově. Vždy v jednom řádku —
+   nevejdou-li se (telefon), lišta se posouvá do strany (vybranou záložku
+   posune do obrazu js/pages/profil.js, showTab). */
 .profil-tabs ul {
-  display: grid;
-  /* Sloupců tolik, kolik je viditelných záložek (Vypravěč jen pro
-     vypravěče). */
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 4px;
+  display: flex;
+  justify-content: safe center;
+  gap: 0 24px;
   margin: 0;
-  padding: 4px;
+  padding: 0;
   list-style: none;
-  background: var(--gray);
-  border: 1px solid var(--evil-gray);
-  border-radius: 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* Spodní linka jako stín uvnitř: okraj by oříznutí u posouvání schovalo
+     pod podtržení vybrané záložky. */
+  box-shadow: inset 0 -1px 0 var(--evil-gray);
 }
+.profil-tabs ul::-webkit-scrollbar { display: none; }
+/* Další záložky mimo obraz: okraj na té straně se ztrácí (třídy nastavuje
+   js/pages/profil.js, updateTabFades). */
+.profil-tabs--more-right ul { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+.profil-tabs--more-left ul { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); }
+.profil-tabs--more-left.profil-tabs--more-right ul { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
 .profil-tabs a {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 9px 12px;
-  border-radius: 8px;
+  gap: 7px;
+  padding: 10px 2px;
+  border-bottom: 2px solid transparent;
   color: var(--light-gray);
-  font-size: 0.85rem;
+  font-size: 0.9rem;
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
-  transition: background-color 0.15s, color 0.15s;
+  transition: color 0.15s, border-color 0.15s;
 }
-.profil-tabs a ion-icon { font-size: 1.05rem; flex-shrink: 0; }
-.profil-tabs a:hover { color: var(--white); background: rgba(255,255,255,0.06); }
-.profil-tabs a[aria-current="page"] { background: var(--hot-orange); color: var(--black); }
+.profil-tabs a ion-icon { font-size: 1.1rem; flex-shrink: 0; }
+.profil-tabs a:hover { color: var(--white); }
+.profil-tabs a[aria-current="page"] { color: var(--hot-orange); border-bottom-color: var(--hot-orange); }
 .profil-tabs a:focus-visible { outline: 2px solid var(--hot-orange); outline-offset: 2px; }
-/* Popisky se do řádku nevejdou (víc záložek u vypravěčů,
-   užší okno) — ikona nad popiskem jako na mobilu (js/pages/profil.js, fitTabs). */
-.profil-tabs--compact a { flex-direction: column; gap: 2px; padding: 8px 2px; font-size: 0.72rem; }
 @media (max-width: 640px) {
-  .profil-tabs ul { gap: 2px; padding: 3px; }
-  .profil-tabs a { flex-direction: column; gap: 2px; padding: 8px 2px; font-size: 0.72rem; }
-  .profil-tabs a span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-}
-/* Úzký telefon: pět popisků se do řádku nevejde — mřížka 3 + 2. */
-@media (max-width: 480px) {
-  .profil-tabs ul { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .profil-tabs a { font-size: 0.78rem; }
+  /* Na telefonu bez ikon, ať se vejde víc záložek do řádku. */
+  .profil-tabs ul { gap: 0 18px; }
+  .profil-tabs a { font-size: 0.82rem; }
+  .profil-tabs a ion-icon { display: none; }
 }
 
 /* Obsah záložky: formuláře zůstávají úzké jako dřív. */

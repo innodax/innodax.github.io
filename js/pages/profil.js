@@ -55,7 +55,6 @@ const roleTabs = {
   vypravec: { el: document.getElementById('tab-vypravec'), visible: isLikelyStoryteller() }, // nav.js
 };
 Object.values(roleTabs).forEach((t) => { t.el.hidden = !t.visible; });
-// (fitTabs se spustí i při prvním zobrazení — ResizeObserver níže.)
 
 function tabFromHash() {
   const hash = window.location.hash.slice(1);
@@ -64,33 +63,10 @@ function tabFromHash() {
   return TABS.includes(name) ? name : null;
 }
 
-// Když se popisky záložek do řádku nevejdou, kompaktní podoba (ikona nad
-// popiskem). Měří se skutečná šířka — funguje pro libovolný počet záložek.
-let tabsWidth = 0;
-function fitTabs() {
-  tabsEl.classList.remove('profil-tabs--compact');
-  const overflowing = [...tabsEl.querySelectorAll('a')]
-    .some((a) => a.offsetParent && a.scrollWidth > a.clientWidth);
-  tabsEl.classList.toggle('profil-tabs--compact', overflowing);
-}
-// Lišta: jen při změně šířky — přepnutí podoby mění její výšku, a to by
-// observer spouštělo pořád dokola.
-new ResizeObserver(([entry]) => {
-  const width = Math.round(entry.contentRect.width);
-  if (width === tabsWidth) return;
-  tabsWidth = width;
-  fitTabs();
-}).observe(tabsEl);
-// Popisky a ikony mění šířku i bez změny lišty (dotažení písma Inter,
-// vykreslení ikon). Po fitTabs mají stejnou velikost jako předtím, takže
-// se observer nezacyklí.
-const tabContentObserver = new ResizeObserver(() => fitTabs());
-tabsEl.querySelectorAll('a > span, a > ion-icon').forEach((el) => tabContentObserver.observe(el));
-
 function setRoleTab(name, visible) {
   roleTabs[name].visible = visible;
   roleTabs[name].el.hidden = !visible;
-  fitTabs();
+  scrollActiveTabIntoView();
   const current = document.querySelector('[data-panel]:not([hidden])')?.dataset.panel;
   if (!visible && (current === name || window.location.hash === '#' + name)) openTab(DEFAULT_TAB);
   // Adresa /profil#<záložka> otevřená dřív, než se role ověřila.
@@ -99,6 +75,36 @@ function setRoleTab(name, visible) {
 
 // focus: po výběru záložky uživatelem přesunout focus na nadpis panelu
 // (čtečka oznámí, kde je); při načtení stránky ne.
+// Na telefonu se lišta záložek posouvá do strany — vybranou do obrazu
+// (jen vodorovně, stránka se kvůli tomu neposune). Volá se i po zobrazení
+// obsahu a doplnění záložky role: skrytá lišta nemá rozměry.
+const tabsListEl = tabsEl.querySelector('ul');
+
+function scrollActiveTabIntoView() {
+  const link = tabsEl.querySelector('[aria-current="page"]');
+  if (link && tabsListEl.scrollWidth > tabsListEl.clientWidth) {
+    const l = link.getBoundingClientRect();
+    const box = tabsListEl.getBoundingClientRect();
+    // 48 px navíc: záložka nesmí skončit pod zprůhledněným okrajem.
+    if (l.left < box.left + 40) tabsListEl.scrollLeft -= box.left + 48 - l.left;
+    else if (l.right > box.right - 40) tabsListEl.scrollLeft += l.right - box.right + 48;
+  }
+  updateTabFades();
+}
+
+// Zprůhlednění okraje lišty na straně, kde jsou další záložky mimo obraz.
+function updateTabFades() {
+  const max = tabsListEl.scrollWidth - tabsListEl.clientWidth;
+  tabsEl.classList.toggle('profil-tabs--more-left', max > 1 && tabsListEl.scrollLeft > 1);
+  tabsEl.classList.toggle('profil-tabs--more-right', max > 1 && tabsListEl.scrollLeft < max - 1);
+}
+tabsListEl.addEventListener('scroll', updateTabFades, { passive: true });
+// Lišta i záložky: šířka záložek se mění i bez změny lišty (dotažení
+// písma, vykreslení ikon, zobrazení záložky Vypravěč).
+const tabsResizeObserver = new ResizeObserver(() => scrollActiveTabIntoView());
+tabsResizeObserver.observe(tabsListEl);
+tabsListEl.querySelectorAll('li').forEach((li) => tabsResizeObserver.observe(li));
+
 function showTab(name, { focus = false } = {}) {
   let panel = null;
   document.querySelectorAll('[data-panel]').forEach((p) => {
@@ -109,6 +115,7 @@ function showTab(name, { focus = false } = {}) {
     if (a.dataset.tab === name) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
+  scrollActiveTabIntoView();
   if (focus && panel && !contentEl.hidden) {
     // Lišta odjetá mimo obrazovku (výběr z menu v horní liště po
     // odscrollování) — vrátit se k ní.
@@ -720,6 +727,7 @@ async function loadAndRender({ keepForm = false } = {}) {
   document.getElementById('cancel-registration-btn').hidden = !registration;
   FormErrors.clear(form, loadErrorEl);
   contentEl.hidden = false;
+  scrollActiveTabIntoView();
   return true;
 }
 
