@@ -37,18 +37,22 @@ let savedRegistration = null;
 // takže prohlížeč při změně kotvy nikam neskáče; přepnutí řeší showTab().
 // Neznámou kotvu (#obsah ze „Přeskočit na obsah“, tokeny ze Supabase odkazů)
 // záložky ignorují.
-const TABS = ['udaje', 'prihlaska', 'tym', 'program', 'platba', 'vypravec', 'organizace'];
+const TABS = ['udaje', 'prihlaska', 'tym', 'program', 'platba', 'vypravec'];
 // Starší adresy záložek, které se sloučily do jiné (Účet → Údaje).
 const TAB_ALIASES = { ucet: 'udaje' };
 const DEFAULT_TAB = 'udaje';
+// Organizace bývala záložka profilu, teď je to samostatná administrace.
+function redirectOldOrganizerTab() {
+  if (window.location.hash === '#organizace') window.location.replace('/administrace');
+}
+redirectOldOrganizerTab();
 const tabsEl = document.getElementById('profil-tabs');
 
-// Záložky jen pro některé role (Vypravěč, Organizace). Nejdřív podle
+// Záložky jen pro některé role (Vypravěč). Nejdřív podle
 // příznaku uloženého v prohlížeči (ať neblikne), po ověření na serveru se
 // případně opraví. Přístup k datům hlídá databáze, tohle je jen navigace.
 const roleTabs = {
   vypravec: { el: document.getElementById('tab-vypravec'), visible: isLikelyStoryteller() }, // nav.js
-  organizace: { el: document.getElementById('tab-organizace'), visible: isLikelyOrganizer() },
 };
 Object.values(roleTabs).forEach((t) => { t.el.hidden = !t.visible; });
 // (fitTabs se spustí i při prvním zobrazení — ResizeObserver níže.)
@@ -122,6 +126,7 @@ function openTab(name) {
 }
 
 window.addEventListener('hashchange', () => {
+  redirectOldOrganizerTab();
   const name = tabFromHash();
   if (name) showTab(name, { focus: true });
 });
@@ -730,10 +735,7 @@ async function loadAndRender({ keepForm = false } = {}) {
   const session = await requireSession();
   if (!session) return;
   currentUser = session.user;
-  // null = ověření se nepovedlo (síť) — nechat záložku, jak je.
-  refreshOrganizerFlag().then((isOrganizer) => {
-    if (isOrganizer !== null) setRoleTab('organizace', isOrganizer);
-  });
+  refreshOrganizerFlag(); // odkaz Administrace v menu
   loadProgramGames();
 
   const pending = getPendingRegistration(currentUser);

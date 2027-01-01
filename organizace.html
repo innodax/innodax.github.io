@@ -1,131 +1,15 @@
 <!DOCTYPE html>
 <html lang="cs">
 <head>
+  <!-- Stará adresa administrace. Na Apache přesměruje už .htaccess,
+       tahle stránka je pro GitHub Pages, kde .htaccess neplatí. -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <!-- Přísná CSP: skripty jen z vlastní domény (knihovny jsou ve /vendor),
-       spojení jen na náš Supabase projekt (adresa musí odpovídat js/supabase-config.js).
-       Captcha (challenges.cloudflare.com) tu není, stránka ji nepoužívá. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://pdwcchlnuagbgauunnqr.supabase.co wss://pdwcchlnuagbgauunnqr.supabase.co; object-src 'none'; base-uri 'self'; form-action 'none'" />
   <meta name="robots" content="noindex" />
-  <title>Přehled přihlášek – Fokus Roll</title>
-  <link rel="icon" type="image/svg+xml" href="/img/logos/favicon.svg" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css" />
-  <link rel="stylesheet" href="/css/registrace.css" />
-  <link rel="stylesheet" href="/css/organizace.css" />
+  <meta http-equiv="refresh" content="0; url=/administrace" />
+  <title>Administrace – Fokus Roll</title>
 </head>
 <body>
-
-  <div id="nav-placeholder"></div>
-
-  <main id="obsah" tabindex="-1">
-
-  <header class="page-header">
-    <div class="container">
-      <span class="section-label">Organizace</span>
-      <h1>Přehled přihlášek <span id="event-year"></span></h1>
-      <p id="page-sub">Načítám…</p>
-      <div id="access-message" class="form-message"></div>
-    </div>
-  </header>
-
-  <section class="section org-section" id="org-content" hidden>
-    <div class="container">
-
-      <div id="org-message" class="form-message"></div>
-
-      <div class="org-stats" id="org-stats"></div>
-
-      <div class="org-toolbar">
-        <div class="form-group org-search">
-          <label for="filter-search">Hledat</label>
-          <input type="search" id="filter-search" placeholder="Jméno, e-mail, telefon, tým…" />
-        </div>
-        <div class="form-group">
-          <label for="filter-category">Kategorie</label>
-          <select id="filter-category">
-            <option value="">Všechny</option>
-            <option value="weekend">Víkend</option>
-            <option value="saturday">Sobota</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label for="filter-payment">Platba</label>
-          <select id="filter-payment">
-            <option value="">Vše</option>
-            <option value="unpaid">Nezaplaceno</option>
-            <option value="paid">Zaplaceno</option>
-          </select>
-        </div>
-        <div class="org-toolbar-actions">
-          <button type="button" class="btn-secondary" id="reload-btn"><span class="btn-label"><ion-icon name="refresh-outline"></ion-icon> Obnovit</span></button>
-          <button type="button" class="form-submit" id="export-btn"><ion-icon name="download-outline"></ion-icon> Export CSV</button>
-        </div>
-      </div>
-      <p class="org-count" id="org-count"></p>
-
-      <div class="org-table-wrap">
-        <table class="org-table">
-          <thead>
-            <tr>
-              <th>Jméno</th>
-              <th>Platba</th>
-              <th>Kontakt</th>
-              <th>Kategorie</th>
-              <th>Tým</th>
-              <th>Zkušenosti</th>
-              <th title="Objednaná strava (300 Kč, platí se na místě)">Strava</th>
-              <th title="Předběžný zájem o přespání">Přespání</th>
-              <th>Poznámka</th>
-              <th>Registrace</th>
-            </tr>
-          </thead>
-          <tbody id="org-rows"></tbody>
-        </table>
-      </div>
-
-      <div class="org-subheading-row">
-        <h2 class="org-subheading">Nedokončené přihlášky</h2>
-        <button type="button" class="btn-secondary" id="export-incomplete-btn"><ion-icon name="download-outline"></ion-icon> Export CSV</button>
-      </div>
-      <p class="org-intro">Účty, které nemají přihlášku na tento ročník: nepotvrdily e-mail, dokončení přihlášky selhalo (třeba kvůli neplatnému kódu týmu), nebo ji samy zrušily. Organizátorské účty tu nejsou.</p>
-      <div class="org-table-wrap">
-        <table class="org-table">
-          <thead>
-            <tr>
-              <th>Jméno</th>
-              <th>Stav</th>
-              <th>Kontakt</th>
-              <th>Vyplněno při registraci</th>
-              <th>Účet založen</th>
-            </tr>
-          </thead>
-          <tbody id="org-incomplete-rows"></tbody>
-        </table>
-      </div>
-
-      <h2 class="org-subheading">Týmy</h2>
-      <div class="org-teams" id="org-teams"></div>
-    </div>
-  </section>
-
-  </main>
-
-  <div id="footer-placeholder"></div>
-
-  <script type="module" src="/vendor/ionicons/ionicons.esm.js"></script>
-  <script nomodule src="/vendor/ionicons/ionicons.js"></script>
-  <script src="/nav.js"></script>
-  <script src="/footer.js"></script>
-  <script src="/vendor/supabase-js/supabase.js"></script>
-  <script src="/js/supabase-config.js"></script>
-  <script src="/js/supabase-client.js"></script>
-  <script src="/js/auth.js"></script>
-  <script src="/js/registration-flow.js"></script>
-  <script src="/js/forms.js"></script>
-  <script src="/js/pages/organizace.js"></script>
+  <p>Stránka se přesunula na <a href="/administrace">/administrace</a>.</p>
 </body>
 </html>

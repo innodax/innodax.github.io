@@ -18,8 +18,8 @@ html { scrollbar-gutter: stable; }
 /* Záložky v jednom řádku; na mobilu ikona nad popiskem. */
 .profil-tabs ul {
   display: grid;
-  /* Sloupců tolik, kolik je viditelných záložek (Organizace jen pro
-     organizátory). */
+  /* Sloupců tolik, kolik je viditelných záložek (Vypravěč jen pro
+     vypravěče). */
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   gap: 4px;
@@ -48,7 +48,7 @@ html { scrollbar-gutter: stable; }
 .profil-tabs a:hover { color: var(--white); background: rgba(255,255,255,0.06); }
 .profil-tabs a[aria-current="page"] { background: var(--hot-orange); color: var(--black); }
 .profil-tabs a:focus-visible { outline: 2px solid var(--hot-orange); outline-offset: 2px; }
-/* Popisky se do řádku nevejdou (víc záložek u vypravěčů/organizátorů,
+/* Popisky se do řádku nevejdou (víc záložek u vypravěčů,
    užší okno) — ikona nad popiskem jako na mobilu (js/pages/profil.js, fitTabs). */
 .profil-tabs--compact a { flex-direction: column; gap: 2px; padding: 8px 2px; font-size: 0.72rem; }
 @media (max-width: 640px) {

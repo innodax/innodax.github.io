@@ -100,15 +100,17 @@ function authNavHtml() {
       drawer: '<div class="drawer-auth"><a href="/prihlaseni" class="drawer-cta">Přihlášení</a></div>',
     };
   }
-  // Záložky Vypravěč a Organizace v profilu jen pro příslušné role.
+  // Záložka Vypravěč v profilu jen pro vypravěče.
   const sections = [
     ...PROFILE_SECTIONS,
     ...(isLikelyStoryteller() ? [{ hash: 'vypravec', label: 'Vypravěč', short: 'Vypravěč' }] : []),
-    ...(isLikelyOrganizer() ? [{ hash: 'organizace', label: 'Organizace', short: 'Organizace' }] : []),
   ];
   const sectionItems = sections
     .map((s) => `<li><a href="/profil#${s.hash}">${s.label}</a></li>`)
     .join('');
+  // Administrace je v menu vždy, neorganizátorům skrytá — po ověření role
+  // ji setOrganizerNav() ukáže/schová bez obnovení stránky.
+  const adminHidden = isLikelyOrganizer() ? '' : ' hidden';
   const nav = `<div class="nav-user" id="nav-user">
         <button type="button" class="nav-cta nav-user-btn" id="nav-user-btn" aria-expanded="false" aria-controls="nav-user-menu">
           <ion-icon name="person-outline" aria-hidden="true"></ion-icon>
@@ -117,15 +119,23 @@ function authNavHtml() {
         </button>
         <ul class="nav-user-menu" id="nav-user-menu" hidden>
           ${sectionItems}
+          <li class="nav-user-sep" data-organizer-nav${adminHidden}><a href="/administrace" class="nav-user-admin"><ion-icon name="shield-outline" aria-hidden="true"></ion-icon>Administrace</a></li>
           <li class="nav-user-sep"><button type="button" class="nav-user-logout" data-logout>Odhlásit se</button></li>
         </ul>
       </div>`;
   const drawer = `<div class="drawer-auth">
     <a href="/profil" class="drawer-cta">Můj profil</a>
     <ul class="drawer-profile-links">${sections.map((s) => `<li><a href="/profil#${s.hash}">${s.short}</a></li>`).join('')}</ul>
+    <div class="drawer-admin" data-organizer-nav${adminHidden}><a href="/administrace"><ion-icon name="shield-outline" aria-hidden="true"></ion-icon>Administrace</a></div>
     <button type="button" class="drawer-login drawer-logout" data-logout>Odhlásit se</button>
   </div>`;
   return { nav, drawer };
+}
+
+// Ukáže/schová Administraci v obou menu. Volá refreshOrganizerFlag
+// (js/auth.js), když databáze roli potvrdí nebo vyvrátí.
+function setOrganizerNav(visible) {
+  document.querySelectorAll('[data-organizer-nav]').forEach((el) => { el.hidden = !visible; });
 }
 
 // Rozbalovací menu u jména: tlačítko + seznam odkazů (vzor „disclosure“,
@@ -205,6 +215,10 @@ function setupUserMenu() {
   const current = window.location.pathname.replace(/\.html$/, '').replace(/\/index$/, '/') || '/';
   document.querySelectorAll('.nav-links a, .nav-drawer a').forEach(a => {
     if (a.getAttribute('href') === current) a.classList.add('active');
+  });
+
+  document.querySelectorAll('[data-organizer-nav] a').forEach((a) => {
+    if (a.getAttribute('href') === current) a.setAttribute('aria-current', 'page');
   });
 
   const nav = document.getElementById('nav');

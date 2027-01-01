@@ -1,6 +1,6 @@
 // Sdílení pomocníci pro formuláře: zobrazování chyb (FormErrors), kontrola
 // e-mailu a zvýraznění vyplněných polí. Používají všechny formuláře
-// (přihlášení, registrace, zapomenuté/nové heslo, profil, organizace).
+// (přihlášení, registrace, zapomenuté/nové heslo, profil, administrace).
 // Potřebuje: js/auth.js (isValidEmail).
 //
 //   FormErrors.field(input, obsah)    – chyba přímo pod polem

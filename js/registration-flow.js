@@ -1,6 +1,6 @@
 // Přihláška na turnaj: rozpracovaná přihláška z registrace, zápis přes DB
 // funkci a sdílená část formuláře (sekce Tým). Používají registrace.html,
-// prihlaseni.html a profil.html (popisky i organizace.html).
+// prihlaseni.html a profil.html (popisky i administrace.html).
 // Potřebuje: js/supabase-client.js, js/auth.js.
 
 const CATEGORY_LABELS = { weekend: 'Víkend', saturday: 'Sobota' };

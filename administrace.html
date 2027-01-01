@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- Přísná CSP: skripty jen z vlastní domény (knihovny jsou ve /vendor),
+       spojení jen na náš Supabase projekt (adresa musí odpovídat js/supabase-config.js).
+       Captcha (challenges.cloudflare.com) tu není, stránka ji nepoužívá. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://pdwcchlnuagbgauunnqr.supabase.co wss://pdwcchlnuagbgauunnqr.supabase.co; object-src 'none'; base-uri 'self'; form-action 'none'" />
+  <meta name="robots" content="noindex" />
+  <title>Administrace – Fokus Roll</title>
+  <link rel="icon" type="image/svg+xml" href="/img/logos/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/css/registrace.css" />
+  <link rel="stylesheet" href="/css/administrace.css" />
+</head>
+<body>
+
+  <div id="nav-placeholder"></div>
+
+  <main id="obsah" tabindex="-1">
+
+  <section class="section org-section">
+    <div class="container">
+
+      <div class="org-head">
+        <h1>Administrace <span id="event-year"></span></h1>
+        <button type="button" class="btn-secondary" id="reload-btn" hidden><span class="btn-label"><ion-icon name="refresh-outline" aria-hidden="true"></ion-icon> Obnovit</span></button>
+      </div>
+      <p class="org-sub" id="page-sub" role="status">Načítám…</p>
+      <div id="access-message" class="form-message"></div>
+
+      <!-- Jen pro organizátory; ukáže js/pages/administrace.js po ověření role. -->
+      <div id="org-content" hidden>
+
+        <!-- Každá záložka má vlastní adresu (/administrace#tymy…), přepíná
+             je showTab() v js/pages/administrace.js. -->
+        <nav class="org-tabs" id="org-tabs" aria-label="Sekce administrace">
+          <ul>
+            <li><a href="#prehled" data-tab="prehled"><ion-icon name="grid-outline" aria-hidden="true"></ion-icon><span>Přehled</span></a></li>
+            <li><a href="#uzivatele" data-tab="uzivatele"><ion-icon name="person-circle-outline" aria-hidden="true"></ion-icon><span>Uživatelé</span></a></li>
+            <li><a href="#prihlasky" data-tab="prihlasky"><ion-icon name="clipboard-outline" aria-hidden="true"></ion-icon><span>Přihlášky</span></a></li>
+            <li><a href="#tymy" data-tab="tymy"><ion-icon name="people-outline" aria-hidden="true"></ion-icon><span>Týmy</span></a></li>
+          </ul>
+        </nav>
+
+        <!-- Chyba načtení — nad panely, ať je vidět ze všech záložek. -->
+        <div id="org-message" class="form-message"></div>
+
+        <!-- Skryté do prvního načtení dat, ať prázdné tabulky nevypadají
+             jako „0 přihlášek“. -->
+        <div id="org-panels" hidden>
+
+          <div data-panel="prehled">
+            <h2 class="org-panel-title" tabindex="-1">Přehled</h2>
+            <div class="org-stats" id="org-stats"></div>
+          </div>
+
+          <div data-panel="uzivatele" hidden>
+            <h2 class="org-panel-title" tabindex="-1">Uživatelé</h2>
+            <p class="org-intro">Všechny účty, i bez přihlášky. Roli vypravěče nastavíte v detailu uživatele (ikona oka).</p>
+            <div id="users-message" class="form-message"></div>
+            <div id="users-content">
+              <div class="org-toolbar">
+                <div class="form-group org-search">
+                  <label for="users-search">Hledat</label>
+                  <input type="search" id="users-search" placeholder="Jméno, přezdívka, e-mail, telefon, tým…" />
+                </div>
+                <div class="form-group">
+                  <label for="users-filter">Zobrazit</label>
+                  <select id="users-filter">
+                    <option value="">Všechny</option>
+                    <option value="tournament">Vypravěči turnaje</option>
+                    <option value="program">Vypravěči programu</option>
+                    <option value="unregistered">Bez přihlášky</option>
+                  </select>
+                </div>
+              </div>
+              <p class="org-count" id="users-count" role="status"></p>
+              <div class="org-table-wrap">
+                <table class="org-table">
+                  <thead>
+                    <tr>
+                      <th>Jméno</th>
+                      <th><span class="visually-hidden">Detail</span></th>
+                      <th>Role</th>
+                      <th>Kontakt</th>
+                      <th>Přihláška</th>
+                      <th>Tým</th>
+                      <th>Účet založen</th>
+                    </tr>
+                  </thead>
+                  <tbody id="users-rows"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div data-panel="prihlasky" hidden>
+            <h2 class="org-panel-title" tabindex="-1">Přihlášky</h2>
+            <p class="org-intro">Kliknutím na stav platby ho přepnete. Údaje jsou osobní — export nesdílejte mimo organizační tým.</p>
+            <div class="org-toolbar">
+              <div class="form-group org-search">
+                <label for="filter-search">Hledat</label>
+                <input type="search" id="filter-search" placeholder="Jméno, e-mail, telefon, tým…" />
+              </div>
+              <div class="form-group">
+                <label for="filter-category">Kategorie</label>
+                <select id="filter-category">
+                  <option value="">Všechny</option>
+                  <option value="weekend">Víkend</option>
+                  <option value="saturday">Sobota</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="filter-payment">Platba</label>
+                <select id="filter-payment">
+                  <option value="">Vše</option>
+                  <option value="unpaid">Nezaplaceno</option>
+                  <option value="paid">Zaplaceno</option>
+                </select>
+              </div>
+              <div class="org-toolbar-actions">
+                <button type="button" class="form-submit" id="export-btn"><ion-icon name="download-outline"></ion-icon> Export CSV</button>
+              </div>
+            </div>
+            <p class="org-count" id="org-count"></p>
+
+            <div class="org-table-wrap">
+              <table class="org-table">
+                <thead>
+                  <tr>
+                    <th>Jméno</th>
+                    <th><span class="visually-hidden">Detail</span></th>
+                    <th>Platba</th>
+                    <th>Kontakt</th>
+                    <th>Kategorie</th>
+                    <th>Tým</th>
+                    <th>Zkušenosti</th>
+                    <th title="Objednaná strava (300 Kč, platí se na místě)">Strava</th>
+                    <th title="Předběžný zájem o přespání">Přespání</th>
+                    <th>Poznámka</th>
+                    <th>Registrace</th>
+                  </tr>
+                </thead>
+                <tbody id="org-rows"></tbody>
+              </table>
+            </div>
+
+            <div class="org-subheading-row">
+              <h3 class="org-subheading">Nedokončené přihlášky</h3>
+              <button type="button" class="btn-secondary" id="export-incomplete-btn"><ion-icon name="download-outline"></ion-icon> Export CSV</button>
+            </div>
+            <p class="org-intro">Účty, které nemají přihlášku na tento ročník: nepotvrdily e-mail, dokončení přihlášky selhalo (třeba kvůli neplatnému kódu týmu), nebo ji samy zrušily. Organizátorské účty tu nejsou.</p>
+            <div class="org-table-wrap">
+              <table class="org-table">
+                <thead>
+                  <tr>
+                    <th>Jméno</th>
+                    <th><span class="visually-hidden">Detail</span></th>
+                    <th>Stav</th>
+                    <th>Kontakt</th>
+                    <th>Vyplněno při registraci</th>
+                    <th>Účet založen</th>
+                  </tr>
+                </thead>
+                <tbody id="org-incomplete-rows"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div data-panel="tymy" hidden>
+            <h2 class="org-panel-title" tabindex="-1">Týmy</h2>
+            <div class="org-teams" id="org-teams"></div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Detail uživatele: nativní modální <dialog> (focus uvnitř, Escape).
+       Obsah vypisuje renderDetail() v js/pages/administrace.js. -->
+  <dialog class="org-detail" id="user-detail" aria-labelledby="user-detail-title">
+    <div class="org-detail-head">
+      <h2 id="user-detail-title" tabindex="-1"></h2>
+      <button type="button" class="org-icon-btn" id="user-detail-close" aria-label="Zavřít"><ion-icon name="close-outline" aria-hidden="true"></ion-icon></button>
+    </div>
+    <div class="org-detail-body" id="user-detail-body"></div>
+  </dialog>
+
+  </main>
+
+  <div id="footer-placeholder"></div>
+
+  <script type="module" src="/vendor/ionicons/ionicons.esm.js"></script>
+  <script nomodule src="/vendor/ionicons/ionicons.js"></script>
+  <script src="/nav.js"></script>
+  <script src="/footer.js"></script>
+  <script src="/vendor/supabase-js/supabase.js"></script>
+  <script src="/js/supabase-config.js"></script>
+  <script src="/js/supabase-client.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/registration-flow.js"></script>
+  <script src="/js/forms.js"></script>
+  <script src="/js/pages/administrace.js"></script>
+</body>
+</html>

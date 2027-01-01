@@ -1,5 +1,5 @@
 // Obecná logika přihlašování sdílená všemi stránkami s účtem (přihlášení,
-// registrace, zapomenuté/nové heslo, profil, organizace).
+// registrace, zapomenuté/nové heslo, profil, administrace).
 // Potřebuje: js/supabase-config.js, js/supabase-client.js.
 
 // ─── Validace vstupů ───
@@ -100,7 +100,7 @@ function translateAuthError(error) {
 
 // ─── Vypršelé přihlášení ───
 //
-// Na stránkách s účtem (profil, organizace) může přihlášení skončit, zatímco
+// Na stránkách s účtem (profil, administrace) může přihlášení skončit, zatímco
 // je stránka otevřená: obnovení tokenu selže (odhlášení na jiném zařízení,
 // změna hesla…) nebo token vyprší. Uložení pak selže chybou oprávnění.
 // Místo obecné hlášky ukážeme pruh s odkazem na přihlášení v NOVÉM panelu —
@@ -231,7 +231,7 @@ function dbErrorToException(error) {
 
 // ─── Session a role ───
 
-// Stránky jen pro přihlášené (profil, organizace): bez session přesměruje
+// Stránky jen pro přihlášené (profil, administrace): bez session přesměruje
 // na přihlášení a vrátí null.
 async function requireSession() {
   const { data: { session } } = await supabaseClient.auth.getSession();
@@ -273,6 +273,7 @@ async function refreshOrganizerFlag() {
     if (isOrganizer) localStorage.setItem(ORGANIZER_FLAG_KEY, '1');
     else localStorage.removeItem(ORGANIZER_FLAG_KEY);
   } catch { /* localStorage nedostupné (soukromý režim) — menu prostě odkaz neukáže */ }
+  setOrganizerNav(isOrganizer); // nav.js — už vykreslené menu
   return isOrganizer;
 }
 

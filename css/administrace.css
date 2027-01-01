@@ -1,0 +1,282 @@
+/* Místo pro posuvník vždy rezervované — ať obsah při přepínání krátkých
+   a dlouhých záložek neposkakuje (stejně jako css/profil.css). */
+html { scrollbar-gutter: stable; }
+
+.org-section { padding-top: calc(var(--nav-height) + 40px); }
+/* Širší než zbytek webu — tabulka přihlášek má hodně sloupců. */
+.org-section .container { max-width: 1680px; padding: 0; }
+.org-section .form-message { margin-bottom: 24px; }
+
+/* ── Nadpis a záložky ── */
+.org-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+.org-head h1 { font-size: clamp(1.5rem, 4vw, 2rem); font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; color: var(--white); }
+.org-head h1 span { color: var(--hot-orange); }
+.org-head .btn-secondary { padding: 9px 16px; font-size: 0.85rem; }
+/* Obnovit: ikona i text v .btn-label (kvůli spinneru FormErrors.busy). */
+.org-head .btn-label { display: inline-flex; align-items: center; gap: 6px; }
+.org-sub { margin-bottom: 20px; color: var(--light-gray); }
+
+.org-tabs { margin-bottom: 28px; border-bottom: 1px solid var(--evil-gray); }
+.org-tabs ul { display: flex; flex-wrap: wrap; gap: 0 24px; margin: 0; padding: 0; list-style: none; }
+.org-tabs a {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 2px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  color: var(--light-gray);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 0.15s, border-color 0.15s;
+}
+.org-tabs a ion-icon { font-size: 1.1rem; flex-shrink: 0; }
+.org-tabs a:hover { color: var(--white); }
+.org-tabs a[aria-current="page"] { color: var(--hot-orange); border-bottom-color: var(--hot-orange); }
+.org-tabs a:focus-visible { outline: 2px solid var(--hot-orange); outline-offset: 2px; }
+@media (max-width: 480px) {
+  /* Čtyři záložky v jednom řádku — bez ikon. */
+  .org-tabs ul { gap: 0 16px; }
+  .org-tabs a { font-size: 0.82rem; }
+  .org-tabs a ion-icon { display: none; }
+}
+.section h2.org-panel-title { font-size: 1.4rem; margin: 0 0 16px; }
+.org-panel-title:focus { outline: none; }
+
+/* ── Souhrnná čísla ── */
+.org-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 12px;
+}
+.org-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 18px;
+  background: var(--gray);
+  border: 1px solid var(--evil-gray);
+  border-radius: 12px;
+}
+.org-stat-value { font-size: 1.6rem; font-weight: 700; color: var(--white); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.org-stat-label { font-size: 0.78rem; color: var(--light-gray); }
+
+/* ── Filtry ── */
+.org-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.org-toolbar .form-group { min-width: 150px; }
+.org-toolbar .org-search { flex: 1 1 260px; }
+.org-toolbar-actions { display: flex; gap: 8px; margin-left: auto; }
+.org-toolbar-actions button { align-items: center; gap: 6px; padding: 11px 18px; font-size: 0.9rem; margin-top: 0; }
+.org-count { margin: 14px 0 10px; font-size: 0.85rem; color: var(--light-gray); }
+
+/* ── Tabulka ── */
+.org-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--evil-gray);
+  border-radius: 12px;
+}
+.org-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  color: var(--white);
+}
+.org-table th {
+  position: sticky;
+  top: 0;
+  background: var(--dark-gray);
+  text-align: left;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--light-gray);
+  padding: 12px 14px;
+  white-space: nowrap;
+}
+.org-table td {
+  padding: 12px 14px;
+  border-top: 1px solid var(--gray);
+  vertical-align: top;
+}
+.org-table tbody tr:hover td { background: rgba(255,255,255,0.02); }
+.org-name { font-weight: 600; white-space: nowrap; }
+.org-contact a { display: block; color: var(--light-gray); text-decoration: none; white-space: nowrap; }
+.org-contact a:hover { color: var(--hot-orange); }
+.org-center { text-align: center; }
+.org-note { min-width: 180px; max-width: 320px; color: var(--light-gray); white-space: pre-wrap; }
+.org-date { white-space: nowrap; color: var(--light-gray); }
+.org-empty { text-align: center; color: var(--light-gray); padding: 32px; }
+
+.org-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  background: rgba(251,169,44,0.15);
+  color: var(--hot-orange);
+  vertical-align: middle;
+}
+
+.org-pay {
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-family: 'Inter', sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+  border: 1px solid;
+  background: none;
+  transition: opacity 0.15s;
+}
+.org-pay.paid { color: #8fe0b0; border-color: rgba(70,180,110,0.5); background: rgba(70,180,110,0.12); }
+.org-pay.unpaid { color: var(--light-gray); border-color: var(--evil-gray); }
+.org-pay:hover { opacity: 0.8; }
+.org-pay:disabled { opacity: 0.5; cursor: wait; }
+.org-row-error { display: block; margin-top: 6px; max-width: 200px; font-size: 0.75rem; line-height: 1.4; color: var(--error-red); }
+
+.org-subheading { font-size: 1.15rem; font-weight: 700; color: var(--white); margin: 48px 0 16px; }
+/* ── Týmy ── */
+.org-teams {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+.org-team-name {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--white);
+  margin-bottom: 10px;
+}
+.org-team ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 0.88rem; color: var(--light-gray); }
+.org-muted { font-size: 0.8rem; font-weight: 400; color: var(--light-gray); }
+.org-warning { font-size: 0.8rem; color: var(--error-red); margin-bottom: 8px; }
+
+/* ── Nedokončené přihlášky ── */
+.org-subheading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 48px 0 8px;
+}
+.org-subheading-row .org-subheading { margin: 0; }
+.org-subheading-row .btn-secondary { align-items: center; gap: 6px; padding: 9px 16px; font-size: 0.85rem; }
+.org-intro { font-size: 0.88rem; color: var(--light-gray); max-width: 720px; margin-bottom: 16px; }
+.org-status {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+  border: 1px solid;
+}
+.org-status.muted { color: var(--light-gray); border-color: var(--evil-gray); }
+.org-status.warning { color: var(--error-red); border-color: var(--error-border); background: var(--error-bg); }
+
+/* ── Uživatelé ── */
+.org-nick { display: block; font-weight: 400; color: var(--light-gray); }
+.org-roles .org-badge { margin: 0 4px 4px 0; }
+.org-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--light-gray);
+  font-size: 1.15rem;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.org-icon-btn:hover { color: var(--hot-orange); background: rgba(255,255,255,0.07); }
+.org-icon-btn:focus-visible { outline: 2px solid var(--hot-orange); outline-offset: 1px; }
+.org-table .org-icon-btn { margin: -5px 0; }
+.org-team li { display: flex; align-items: center; }
+.org-team li .org-icon-btn { margin-left: auto; }
+
+/* ── Detail uživatele ── */
+.org-detail {
+  width: min(560px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--evil-gray);
+  border-radius: 12px;
+  background: var(--dark-gray);
+  color: var(--white);
+}
+.org-detail[open] { display: flex; flex-direction: column; }
+.org-detail::backdrop { background: rgba(0,0,0,0.7); }
+.org-detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--evil-gray);
+}
+.org-detail-head h2 { font-size: 1.1rem; font-weight: 700; overflow-wrap: anywhere; }
+.org-detail-head h2:focus { outline: none; }
+.org-detail-body { overflow-y: auto; padding: 0 20px 20px; font-size: 0.88rem; }
+.org-detail-section { padding: 16px 0; }
+.org-detail-section + .org-detail-section { border-top: 1px solid var(--evil-gray); }
+.org-detail-section h3 { margin-bottom: 8px; font-size: 0.95rem; font-weight: 700; }
+.org-detail dl { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 6px 12px; margin: 0; }
+.org-detail dt { color: var(--light-gray); }
+.org-detail dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.org-detail dd a { color: var(--white); }
+.org-detail dd a:hover { color: var(--hot-orange); }
+.org-detail ul { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.org-detail ul li { padding: 9px 12px; border: 1px solid var(--evil-gray); border-radius: 8px; overflow-wrap: anywhere; }
+.org-detail .form-message { margin: 12px 0 0; }
+
+.org-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 0; cursor: pointer; }
+.org-switch-row strong { display: block; font-weight: 600; }
+.org-switch {
+  appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 42px;
+  height: 24px;
+  margin: 0;
+  border: 1px solid var(--muted-gray);
+  border-radius: 999px;
+  background: var(--gray);
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.org-switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--light-gray);
+  transition: transform 0.15s, background-color 0.15s;
+}
+.org-switch:checked { background: var(--hot-orange); border-color: var(--hot-orange); }
+.org-switch:checked::after { transform: translateX(18px); background: var(--black); }
+.org-switch:focus-visible { outline: 2px solid var(--hot-orange); outline-offset: 2px; }
+.org-switch:disabled { opacity: 0.5; cursor: not-allowed; }
