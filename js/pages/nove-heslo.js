@@ -6,26 +6,38 @@ const invalidLinkHint = document.getElementById('invalid-link-hint');
 const loggedInHint = document.getElementById('logged-in-hint');
 const submitBtn = document.getElementById('submit-btn');
 
-(async () => {
-  // Odkaz z e-mailu nese v adrese za # obnovovací token (type=recovery),
-  // nebo chybu (error=…, např. když odkaz vypršel). supabase-js token sám
-  // zpracuje (detectSessionInUrl) a založí dočasnou session, se kterou jde
-  // zavolat updateUser({ password }). Adresu si bereme z doby načtení
-  // (INITIAL_URL_HASH), klient ji po zpracování smaže.
-  const params = new URLSearchParams(INITIAL_URL_HASH.slice(1));
-  const fromRecoveryLink = params.get('type') === 'recovery' && !params.get('error');
-  const { data: { session } } = await supabaseClient.auth.getSession();
+// Formulář jen po skutečném přihlášení obnovovacím odkazem: supabase-js
+// ověří token z adresy (detectSessionInUrl) a vyšle PASSWORD_RECOVERY
+// (zachytává js/supabase-client.js → passwordRecoverySession).
+// Samotné #type=recovery v adrese nestačí — kdokoli u přihlášeného
+// počítače by si ji napsal a změnil heslo bez znalosti současného.
+// (Skutečnou ochranu proti přímému volání Auth API dá až nastavení
+// „Secure password change“ v Supabase.)
+function showRecoveryForm() {
+  subtitleEl.textContent = 'Zadejte nové heslo ke svému účtu.';
+  loggedInHint.hidden = true;
+  invalidLinkHint.hidden = true;
+  resetForm.hidden = false;
+}
 
-  if (session && fromRecoveryLink) {
-    subtitleEl.textContent = 'Zadejte nové heslo ke svému účtu.';
-    resetForm.hidden = false;
-  } else if (session) {
+document.addEventListener('fr:password-recovery', showRecoveryForm);
+
+(async () => {
+  const { data: { session } } = await supabaseClient.auth.getSession();
+  // PASSWORD_RECOVERY klient vysílá přes setTimeout až po dokončení
+  // inicializace — počkat na něj, než se rozhodne o náhradním textu.
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  if (passwordRecoverySession) {
+    showRecoveryForm();
+    return;
+  }
+
+  subtitleEl.textContent = '';
+  if (session) {
     // Přihlášený uživatel bez odkazu z e-mailu (stránku otevřel ručně nebo
     // odkaz vypršel) — heslo si mění v profilu.
-    subtitleEl.textContent = '';
     loggedInHint.hidden = false;
   } else {
-    subtitleEl.textContent = '';
     invalidLinkHint.hidden = false;
   }
 })();
