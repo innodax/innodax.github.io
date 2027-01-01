@@ -4,7 +4,7 @@ html { scrollbar-gutter: stable; }
 
 .org-section { padding-top: calc(var(--nav-height) + 40px); }
 /* Širší než zbytek webu — tabulka přihlášek má hodně sloupců. */
-.org-section .container { max-width: 1680px; padding: 0; }
+.org-section .container { max-width: 1728px; }
 .org-section .form-message { margin-bottom: 24px; }
 
 /* ── Nadpis a záložky ── */

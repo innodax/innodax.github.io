@@ -213,7 +213,8 @@
 .map-links a:hover { text-decoration: underline; }
 
 .carousel { position: relative; height: clamp(200px, 38vw, 360px); margin-top: 40px; overflow: hidden; }
-.carousel-full-bleed { margin-left: -24px; margin-right: -24px; width: calc(100% + 48px); height: clamp(280px, 24vw, 500px); }
+/* Přes celou šířku: je přímo v .section (bez bočního odsazení), mimo .container. */
+.carousel-full-bleed { height: clamp(280px, 24vw, 500px); }
 .carousel-stage { position: relative; width: 100%; height: 100%; }
 .carousel-slide {
   position: absolute;
