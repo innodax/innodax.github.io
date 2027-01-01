@@ -112,6 +112,13 @@ async function loadTeamMembers(isCaptain) {
   }
 
   currentTeamSize = data.length;
+
+  // Zobrazuje se přezdívka (kdo ji nemá, jménem a příjmením) — řadit podle
+  // ní, česky a bez ohledu na velká/malá písmena. Kapitán vždy první.
+  // (DB vrací pořadí podle příjmení, to by k přezdívkám nesedělo.)
+  const displayName = (row) => row.nickname || (row.first_name + ' ' + row.last_name);
+  const collator = new Intl.Collator('cs', { sensitivity: 'base' });
+  data.sort((a, b) => (b.is_captain - a.is_captain) || collator.compare(displayName(a), displayName(b)));
   document.getElementById('team-size-info').textContent = '(' + data.length + ' / ' + MAX_TEAM_SIZE + ')';
 
   // Kapitán nemůže z týmu odejít, dokud v něm někdo zůstává (hlídá DB,
@@ -125,7 +132,7 @@ async function loadTeamMembers(isCaptain) {
   data.forEach((row) => {
     // Přehled: jen přezdívka (kdo ji nemá, jménem a příjmením), přihlášený
     // uživatel tučně, kapitán se štítkem.
-    const name = row.nickname || (row.first_name + ' ' + row.last_name);
+    const name = displayName(row);
     const li = document.createElement('li');
     const nameWrap = document.createElement('span');
     nameWrap.className = 'team-member-name';
